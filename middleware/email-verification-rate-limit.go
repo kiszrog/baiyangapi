@@ -11,7 +11,7 @@ import (
 
 const (
 	EmailVerificationRateLimitMark = "EV"
-	EmailVerificationMaxRequests   = 2  // 30秒内最多2次
+	EmailVerificationMaxRequests   = 10 // 30秒内最多10次
 	EmailVerificationDuration      = 30 // 30秒时间窗口
 )
 
