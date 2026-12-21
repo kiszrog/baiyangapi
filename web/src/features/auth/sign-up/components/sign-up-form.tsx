@@ -287,7 +287,7 @@ export function SignUpForm({
               <FormLabel>{t('Password')}</FormLabel>
               <FormControl>
                 <PasswordInput
-                  placeholder={t('Enter password (7–128 characters)')}
+                  placeholder={t('Enter password (6–128 characters)')}
                   autoComplete='new-password'
                   {...field}
                 />

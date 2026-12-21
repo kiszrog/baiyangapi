@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	MinAccountPasswordLength = 7
+	MinAccountPasswordLength = 6
 	MaxAccountPasswordLength = 128
 	accountPasswordMemory    = 19 * 1024
 	accountPasswordTime      = 2
@@ -23,7 +23,7 @@ const (
 )
 
 var (
-	ErrAccountPasswordLength = errors.New("Password must contain between 7 and 128 characters.")
+	ErrAccountPasswordLength = errors.New("Password must contain between 6 and 128 characters.")
 	ErrAccountPasswordSame   = errors.New("New password must be different from current password")
 	ErrPasswordLegacyLimit   = errors.New("Long passwords are unavailable until the password storage upgrade is complete.")
 )

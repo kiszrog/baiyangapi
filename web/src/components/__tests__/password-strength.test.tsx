@@ -49,7 +49,8 @@ function ruleMet(password: string, ruleId: string) {
 
 describe('password length requirement', () => {
   test.each([
-    ['6 ASCII characters', 'a'.repeat(6), false],
+    ['5 ASCII characters', 'a'.repeat(5), false],
+    ['6 ASCII characters', 'a'.repeat(6), true],
     ['7 ASCII characters', 'a'.repeat(7), true],
     ['8 ASCII characters', 'a'.repeat(8), true],
     ['128 ASCII characters', 'a'.repeat(128), true],
@@ -209,13 +210,13 @@ describe('password strength feedback', () => {
     vi.useRealTimers()
   })
 
-  test('shows the 7–128 character requirement in the empty state without an error', () => {
+  test('shows the 6–128 character requirement in the empty state without an error', () => {
     render(<PasswordStrength value='' />)
 
     expect(
       screen.queryByText('Password requirements not met')
     ).not.toBeInTheDocument()
-    expect(screen.getAllByText('7–128 characters')).toHaveLength(2)
+    expect(screen.getAllByText('6–128 characters')).toHaveLength(2)
     expect(
       screen.getByRole('meter', { name: 'Password strength' })
     ).toHaveAttribute('aria-valuenow', '0')
@@ -224,7 +225,7 @@ describe('password strength feedback', () => {
   test('shows how many characters a short password still needs', () => {
     render(<PasswordStrength value='Ab1!' />)
 
-    expect(screen.getByText('Characters needed: 3')).toBeInTheDocument()
+    expect(screen.getByText('Characters needed: 2')).toBeInTheDocument()
     expect(
       screen.getByText('Password requirements not met')
     ).toBeInTheDocument()

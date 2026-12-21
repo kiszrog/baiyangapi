@@ -98,6 +98,6 @@ it('creating a user shows the password requirement before anything is typed', as
   const password = await screen.findByLabelText('Password')
 
   expect(password).toHaveAccessibleDescription(
-    expect.stringContaining('7–128 characters')
+    expect.stringContaining('6–128 characters')
   )
 })
