@@ -1,0 +1,30 @@
+/* Homepage color alpha fallback for browsers without color-mix(). */
+@supports not (color: color-mix(in srgb, black, white)) {
+  .status-hero {
+    --status-fallback-primary: 139, 100, 45;
+    --status-fallback-foreground: 41, 33, 25;
+    --status-fallback-card: 255, 250, 243;
+    --status-fallback-muted: 110, 96, 81;
+  }
+  .dark .status-hero {
+    --status-fallback-primary: 215, 181, 120;
+    --status-fallback-foreground: 243, 237, 227;
+    --status-fallback-card: 36, 30, 25;
+    --status-fallback-muted: 208, 196, 175;
+  }
+  .status-hero-bg {
+    background: radial-gradient(30% 42% at 82% 18%, rgba(var(--status-fallback-primary), .11), transparent 70%), radial-gradient(35% 45% at 4% 95%, #6fcf8a10, transparent 70%), linear-gradient(rgba(var(--status-fallback-foreground), .025) 1px, transparent 1px) 0 0/36px 36px, linear-gradient(90deg, rgba(var(--status-fallback-foreground), .025) 1px, transparent 1px) 0 0/36px 36px;
+  }
+  .status-pill { background: rgba(var(--status-fallback-card), .7); }
+  .status-primary { box-shadow: 0 8px 26px rgba(var(--status-fallback-primary), .22); }
+  .status-secondary { background: rgba(var(--status-fallback-card), .8); }
+  .status-panel { box-shadow: 0 24px 60px -28px #0000008c, inset 0 1px 0 rgba(var(--status-fallback-primary), .08); }
+  .status-stat { background: rgb(48, 42, 37); }
+  .status-meter { background: rgba(var(--status-fallback-foreground), .09); }
+  .status-meter i { background: linear-gradient(90deg, #a1885a, var(--primary)); }
+  .run-invalid { background: rgba(var(--status-fallback-muted), .72); }
+  .status-runs .run-empty { background: rgba(var(--status-fallback-foreground), .08); }
+  :root:not(.dark) .status-stat { background: rgb(243, 235, 223); border-color: rgba(217, 203, 183, .7); }
+  :root:not(.dark) .status-meter { background: rgba(var(--status-fallback-primary), .26); }
+  :root:not(.dark) .status-panel { box-shadow: 0 24px 50px -30px #6b4a2040; }
+}

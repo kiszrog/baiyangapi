@@ -1,0 +1,82 @@
+#wallet-redemption-store {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 22px;
+  padding: 26px 24px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--foreground);
+}
+#wallet-redemption-store .wallet-store-eyebrow {
+  margin-bottom: 8px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 2.5px;
+}
+#wallet-redemption-store h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+#wallet-redemption-store .wallet-store-flow {
+  margin: 22px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.8;
+}
+#wallet-redemption-store .wallet-store-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 15px;
+}
+#wallet-redemption-store a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--primary);
+  white-space: nowrap;
+}
+#wallet-redemption-store a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+#wallet-redemption-store .wallet-store-open {
+  min-height: 44px;
+  padding: 0 18px;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  font-size: 13px;
+  text-decoration: none;
+}
+#wallet-redemption-store .wallet-store-open:hover {
+  border-color: var(--primary);
+}
+#wallet-redemption-store .wallet-store-order {
+  min-height: 24px;
+  gap: 7px;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 560px) {
+  #wallet-redemption-store {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 20px 18px;
+  }
+  #wallet-redemption-store h2 { font-size: 19px; }
+  #wallet-redemption-store .wallet-store-flow { margin-top: 16px; }
+  #wallet-redemption-store .wallet-store-actions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  #wallet-redemption-store .wallet-store-order { min-height: 44px; }
+}

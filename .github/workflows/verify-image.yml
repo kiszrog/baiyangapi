@@ -1,0 +1,37 @@
+name: Verify custom New API image
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.11'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.10'
+      - name: Frontend build and regression
+        working-directory: web
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+          bun run typecheck
+          bun run test:health
+      - name: Backend regression and module boundaries
+        env:
+          CGO_ENABLED: '0'
+          GOMAXPROCS: '2'
+        run: |
+          go test -p 2 ./model -run TestChannelHealth -count=1
+          go test -p 2 ./router ./middleware -count=1
+          (cd relaykit && GOWORK=off go build -p 2 ./...)
+          (cd tokenkit && GOWORK=off go build -p 2 ./...)
+      - name: Clean portable image build
+        run: docker build --progress=plain -t baiyang-api:verified .

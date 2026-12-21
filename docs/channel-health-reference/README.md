@@ -1,0 +1,3 @@
+# Channel health adaptation
+Reference: https://github.com/kiss-kedaya/sub2api/tree/c33e30e158a3c7eed0ac11d6dac99762a53af00f
+The grouped health cards, independent group/model dimensions, privacy boundary and historical bars informed this adaptation. The backend, React components and metrics pipeline are implemented for New API rather than copying the Sub2API database migrations or Vue runtime. This trial provides a 24-hour passive window with 48 half-hour periods, configured thresholds and group allowlist. It does not port active probes, quality benchmarking, quota/account sync or long-term rollups.
