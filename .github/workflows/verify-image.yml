@@ -32,6 +32,8 @@ jobs:
           CGO_ENABLED: '0'
           GOMAXPROCS: '2'
         run: |
+          exec > >(tee /tmp/regression-output) 2>&1
+          trap 'grep -E "^--- FAIL:|^FAIL[[:space:]]|No space left|no space left|error:" /tmp/regression-output | tail -10 | while read -r line; do echo "::error::$line"; done' ERR
           go test -p 2 ./model -run TestChannelHealth -count=1
           go test -p 2 ./service ./controller -run 'TestSmartRoute|TestWallet' -count=1
           go test -p 2 ./router ./middleware -count=1
