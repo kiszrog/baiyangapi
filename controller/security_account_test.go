@@ -515,7 +515,8 @@ func TestSecurityAccountPasswordPolicyAndHashCompatibility(t *testing.T) {
 		valid          bool
 	}{
 		{"common password accepted", "password123", true},
-		{"short", "seven77", false},
+		{"short", "six666", false},
+		{"minimum", "seven77", true},
 		{"too long", strings.Repeat("界", 129), false},
 		{"long Unicode", strings.Repeat("界🔒 ", 40), true},
 		{"whitespace preserved", "    phrase with whitespace    ", true},

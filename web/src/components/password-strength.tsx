@@ -38,7 +38,7 @@ import {
 const STRENGTH_SEGMENTS = [1, 2, 3, 4] as const
 
 const RULE_LABELS: Record<PasswordStrengthRuleId, string> = {
-  length: '8–128 characters',
+  length: '7–128 characters',
   long: '15 or more characters',
   case: 'Uppercase and lowercase letters',
   digit: 'A number',

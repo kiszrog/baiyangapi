@@ -459,7 +459,7 @@ it('allows a common new password after verifying the current password once', asy
     <ChangePasswordDialog open username='user' onOpenChange={onOpenChange} />
   )
   expect(screen.getByLabelText('New Password')).toHaveAccessibleDescription(
-    expect.stringContaining('8–128 characters')
+    expect.stringContaining('7–128 characters')
   )
   await user.type(screen.getByLabelText('Current Password'), 'current-password')
   await user.type(screen.getByLabelText('New Password'), 'password123')

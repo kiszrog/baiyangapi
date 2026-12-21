@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { isAxiosError } from 'axios'
 import i18next from 'i18next'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -70,6 +71,12 @@ export function useEmailVerification(
       )
       return false
     } catch (_error) {
+      if (isAxiosError(_error) && _error.response?.status === 429) {
+        const retryAfter = Number(_error.response.headers['retry-after'])
+        startCountdown(Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.ceil(retryAfter)
+          : EMAIL_VERIFICATION_COUNTDOWN)
+      }
       handleServerError(
         AuthOperationError.from(
           _error,
