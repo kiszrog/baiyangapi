@@ -227,9 +227,9 @@ export function SetupWizard() {
     if (!accountPasswordSchema.safeParse(password).success) {
       form.setError('password', {
         type: 'manual',
-        message: t('Password must contain between 7 and 128 characters.'),
+        message: t('Password must contain between 6 and 128 characters.'),
       })
-      toast.error(t('Password must contain between 7 and 128 characters.'))
+      toast.error(t('Password must contain between 6 and 128 characters.'))
       return false
     }
 

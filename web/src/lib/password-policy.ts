@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { z } from 'zod'
 
-export const ACCOUNT_PASSWORD_MIN_LENGTH = 7
+export const ACCOUNT_PASSWORD_MIN_LENGTH = 6
 export const ACCOUNT_PASSWORD_MAX_LENGTH = 128
 
 // Match the backend's Unicode character count without modifying the password.
@@ -32,4 +32,4 @@ export const accountPasswordSchema = z.string().refine((password) => {
     length >= ACCOUNT_PASSWORD_MIN_LENGTH &&
     length <= ACCOUNT_PASSWORD_MAX_LENGTH
   )
-}, 'Password must contain between 7 and 128 characters.')
+}, 'Password must contain between 6 and 128 characters.')
