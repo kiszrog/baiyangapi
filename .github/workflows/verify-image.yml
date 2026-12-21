@@ -1,7 +1,7 @@
 name: Verify custom New API image
 on:
   push:
-    branches: ['update-rc53']
+    branches: ['update-rc*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,15 +26,21 @@ jobs:
           bun run build
           bun run typecheck
           bun run test:health
+          bun x vitest run src/i18n/config.test.ts src/features/wallet/__tests__/redemption-store-card.test.tsx --maxWorkers=1
       - name: Backend regression and module boundaries
         env:
           CGO_ENABLED: '0'
           GOMAXPROCS: '2'
         run: |
           go test -p 2 ./model -run TestChannelHealth -count=1
+          go test -p 2 ./service ./controller -run 'TestSmartRoute|TestWallet' -count=1
           go test -p 2 ./router ./middleware -count=1
           (cd relaykit && GOWORK=off go build -p 2 ./...)
           (cd pluginkit && GOWORK=off go build -p 2 ./...)
           (cd tokenkit && GOWORK=off go build -p 2 ./...)
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - name: Clean portable image build
         run: docker build --progress=plain -t baiyang-api:verified .
