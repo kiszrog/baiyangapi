@@ -1,14 +1,14 @@
-# 白羊 API · rc.48 渠道健康集成版
+# 白羊 API · rc.53 渠道健康集成版
 
-基于 New API v1.0.0-rc.48（706144769e5bed5a47b78721e3bb11da3cf4c0b9），保留白羊首页、配色、Logo、中英双语、钱包定制和智商检测入口，集成原生渠道健康监控。
+基于 New API v1.0.0-rc.53（0143253591179419b6a1a374ee8e350018dd6c66），保留白羊首页、配色、Logo、中英双语、钱包定制和智商检测入口，集成原生渠道健康监控。
 
 ## 构建
 
 ```bash
-docker build -t baiyang-api:rc48-verified .
+docker build -t baiyang-api:rc53 .
 ```
 
-Dockerfile 从公开基础镜像独立构建，不依赖演示站镜像或预编译目录。使用 Node 22.22.0、Bun 1.3.11、Go 1.26.10；TypeScript 7.0.2 在锁文件中固定。
+Dockerfile 从公开基础镜像独立构建，不依赖演示站镜像或预编译目录。使用 Node 22.22.0、Bun 1.4.4、Go 1.26.12；TypeScript 7.0.2 在锁文件中固定。
 
 ```bash
 cd web
