@@ -1,0 +1,25 @@
+name: Build registration update
+on:
+  push:
+    branches: [registration-rc51]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build application
+        run: |
+          docker build --target builder2 -t registration-builder .
+          id=$(docker create registration-builder)
+          docker cp "$id:/build/new-api" ./new-api-linux-amd64
+          docker rm "$id"
+          sha256sum new-api-linux-amd64 > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: new-api-linux-amd64
+          path: |
+            new-api-linux-amd64
+            SHA256SUMS
+          retention-days: 3
