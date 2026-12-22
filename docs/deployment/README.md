@@ -20,7 +20,7 @@ Node 22.22.0、Bun 1.3.11、Go 1.26.10；依赖安装使用 bun.lock 的 frozen 
 
 ## 正式切换前
 
-1. 保留现有主站 PostgreSQL、Redis、SESSION_SECRET、加密密钥、挂载、端口、反代和独立智商检测服务。
+1. 保留现有主站 PostgreSQL、Redis、SESSION_SECRET、加密密钥、挂载、端口和反代。
 2. 备份当前数据库、部署配置和旧应用镜像；验证 dump 可被 pg_restore --list 识别。
 3. 在私有部署目录建立仅切换应用 image/pull_policy 的 Compose 覆盖文件，先比较合并配置不变项。
 4. 明确授权上线后，只重建应用服务，不能把演示数据库或配置覆盖主站。

@@ -7490,7 +7490,6 @@
     "Automatically includes current and newly added models": "Automatically includes current and newly added models",
     "Group names must be nonempty and unique": "Group names must be nonempty and unique",
     "Add an index URL to browse installable plugins.": "Add an index URL to browse installable plugins.",
-    "IQ Test": "IQ Test",
     "Latest cache read rate": "Latest cache read rate",
     "Deleting this custom version does not disable the platform. The same-name factory plugin will be restored automatically.": "Deleting this custom version does not disable the platform. The same-name factory plugin will be restored automatically.",
     "Index request failed with HTTP {{status}}": "Index request failed with HTTP {{status}}",

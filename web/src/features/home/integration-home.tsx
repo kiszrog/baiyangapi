@@ -35,7 +35,6 @@ export function IntegrationHome() {
           <Link className='welcome-entry' to='/pricing'><Layers size={25} strokeWidth={1.5}/><ArrowUpRight className='welcome-entry-arrow' size={15}/><h3>模型广场</h3><p>查找模型与定价</p></Link>
           <a className='welcome-entry' href='/docs'><BookOpen size={25} strokeWidth={1.5}/><ArrowUpRight className='welcome-entry-arrow' size={15}/><h3>开发文档</h3><p>查看 API 调用文档</p></a>
           <Link className='welcome-entry' to='/dashboard'><LayoutDashboard size={25} strokeWidth={1.5}/><ArrowUpRight className='welcome-entry-arrow' size={15}/><h3>控制台</h3><p>管理用量与密钥</p></Link>
-          <Link className='welcome-entry' to='/intelligence-monitor'><svg className='welcome-iq-icon' width='25' height='25' viewBox='0 0 25 25' fill='none' aria-hidden='true'><text x='12.5' y='18.5' textAnchor='middle' fill='currentColor' fontFamily='Arial, sans-serif' fontSize='19' fontWeight='700' letterSpacing='-1'>IQ</text></svg><ArrowUpRight className='welcome-entry-arrow' size={15}/><h3>智商检测</h3><p>查看模型检测与表现</p></Link>
         </div>
       </section>
       <section className='integration-panel' aria-labelledby='integration-heading'>

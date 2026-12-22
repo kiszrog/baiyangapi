@@ -88,9 +88,6 @@ export function useTopNavLinks(): TopNavLink[] {
 
   links.push({ title: t('Channel health'), href: '/health' })
 
-  // The monitor shares the site's navigation shell.
-  links.push({ title: t('IQ Test'), href: '/intelligence-monitor' })
-
   // Docs (supports external links)
   if (modules?.docs !== false) {
     if (docsLink) {

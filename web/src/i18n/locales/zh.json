@@ -7490,7 +7490,6 @@
     "Automatically includes current and newly added models": "自动包含该分组当前及后续新增的模型",
     "Group names must be nonempty and unique": "分组名称不能为空且不能重复",
     "Add an index URL to browse installable plugins.": "添加一个索引 URL 即可浏览可安装的插件。",
-    "IQ Test": "智商检测",
     "Latest cache read rate": "最近缓存读取率",
     "Deleting this custom version does not disable the platform. The same-name factory plugin will be restored automatically.": "删除此自定义版本不会停用平台，同名出厂插件将自动恢复。",
     "Index request failed with HTTP {{status}}": "索引请求失败，HTTP {{status}}",
