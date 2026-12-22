@@ -7548,5 +7548,16 @@
     "Platform settings {{index}}": "Platform settings {{index}}",
     "Disabled; fell back to factory": "Disabled; fell back to factory",
     "Factory": "Factory"
-  }
+  },
+  "Display model": "Display model",
+  "Display model for": "Display model for",
+  "Group display settings": "Group display settings",
+  "All available groups are included automatically. Set a display model name and platform for each group.": "All available groups are included automatically. Set a display model name and platform for each group.",
+  "Platform for": "Platform for",
+  "User multiplier": "User multiplier",
+  "Cache read rate · last 24 hours": "Cache read rate · last 24 hours",
+  "Success rate · last 24 hours": "Success rate · last 24 hours",
+  "First token latency · last 24 hours": "First token latency · last 24 hours",
+  "Platform for {{group}}": "Platform for {{group}}",
+  "Display model for {{group}}": "Display model for {{group}}"
 }

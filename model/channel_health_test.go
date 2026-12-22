@@ -2,8 +2,8 @@ package model
 
 import (
 	"encoding/json"
- "fmt"
- "errors"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -203,54 +203,35 @@ func TestChannelHealthDatabaseAndConfigRoundtrip(t *testing.T) {
 	}
 }
 
-func TestChannelHealthModelAllowlist(t *testing.T) {
+func TestChannelHealthAllModelsAggregatePerGroup(t *testing.T) {
 	cfg := DefaultChannelHealthConfig()
-	if err := json.Unmarshal([]byte(`{"models":["gpt-6.1-sol"]}`), &cfg); err != nil {
-		t.Fatal(err)
+	cfg.MinimumSamples = 1
+	cfg.DisplayModels = map[string]string{"a": "public-model"}
+	logs := []ChannelHealthLog{
+		{Id: 1, CreatedAt: 199990, Type: LogTypeConsume, Group: "a", ModelName: "internal-one", RequestId: "one", PromptTokens: 100, Other: `{"frt":1000,"cache_tokens":50}`},
+		{Id: 2, CreatedAt: 199991, Type: LogTypeError, Group: "a", ModelName: "internal-two", RequestId: "two"},
 	}
-	pairs := []ChannelHealthPair{{"a", "gpt-6.1-sol"}, {"b", "gpt-6.1-sol"}, {"a", "gpt-5.6"}}
-	result := BuildChannelHealth(nil, pairs, 200000, cfg)
-	if len(result.Rows) != 2 {
-		t.Fatalf("expected only selected model across groups, got %d rows", len(result.Rows))
-	}
-	for _, r := range result.Rows {
-		if r.Model != "gpt-6.1-sol" {
-			t.Fatalf("unselected model leaked: %s", r.Model)
-		}
-	}
-	encoded, err := json.Marshal(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(encoded), `"models":["gpt-6.1-sol"]`) {
-		t.Fatal("model selection not serialized", string(encoded))
-	}
-	if err = json.Unmarshal([]byte(`{"models":[]}`), &cfg); err != nil {
-		t.Fatal(err)
-	}
-	if len(BuildChannelHealth(nil, pairs, 200000, cfg).Rows) != 3 {
-		t.Fatal("empty model list must show all models")
-	}
+	rows := BuildChannelHealth(logs, []ChannelHealthPair{{"a", "internal-one"}, {"a", "internal-two"}}, 200000, cfg).Rows
+	require.Len(t, rows, 1)
+	assert.Equal(t, "a", rows[0].Group)
+	assert.Equal(t, "public-model", rows[0].Model)
+	assert.Equal(t, 2, rows[0].SampleCount)
+	assert.Equal(t, float64(50), *rows[0].SuccessRate)
+	assert.NoError(t, cfg.Validate())
 }
 
-func TestChannelHealthGroupModelRules(t *testing.T) {
+func TestChannelHealthGroupModelRulesDoNotFilterMetrics(t *testing.T) {
 	cfg := DefaultChannelHealthConfig()
-	if err := json.Unmarshal([]byte(`{"group_models":{"a":["same"],"b":["other"],"c":[]}}`), &cfg); err != nil {
-		t.Fatal(err)
-	}
+	cfg.GroupModels = map[string][]string{"a": {"same"}, "b": {"other"}, "c": {}}
 	pairs := []ChannelHealthPair{{"a", "same"}, {"a", "other"}, {"b", "same"}, {"b", "other"}, {"c", "same"}, {"hidden", "same"}}
 	rows := BuildChannelHealth(nil, pairs, 200000, cfg).Rows
-	if len(rows) != 3 {
-		t.Fatalf("want 3 selected pairs, got %+v", rows)
+	require.Len(t, rows, 4)
+	found := map[string]bool{}
+	for _, row := range rows {
+		found[row.Group] = true
 	}
-	for _, r := range rows {
-		if r.Group == "hidden" || (r.Group == "a" && r.Model != "same") || (r.Group == "b" && r.Model != "other") {
-			t.Fatalf("wrong pair: %+v", r)
-		}
-	}
-	encoded, _ := json.Marshal(cfg)
-	if !strings.Contains(string(encoded), `"group_models"`) {
-		t.Fatal("rules not persisted")
+	for _, name := range []string{"a", "b", "c", "hidden"} {
+		assert.True(t, found[name])
 	}
 }
 
@@ -295,34 +276,15 @@ func TestChannelHealthSaveKeepsSnapshotAvailable(t *testing.T) {
 	}
 }
 
-func TestChannelHealthConfiguredDisplayOrder(t *testing.T) {
+func TestChannelHealthGroupCardsHaveOneRowPerGroup(t *testing.T) {
 	cfg := DefaultChannelHealthConfig()
-	if err := json.Unmarshal([]byte(`{"group_order":["vip","2","default"],"group_models":{"default":["z","a"],"2":["second","first"],"vip":[]}}`), &cfg); err != nil {
-		t.Fatal(err)
-	}
 	rows := BuildChannelHealth(nil, []ChannelHealthPair{{"default", "a"}, {"2", "first"}, {"vip", "z"}, {"default", "z"}, {"2", "second"}, {"vip", "a"}}, 200000, cfg).Rows
-	want := []ChannelHealthPair{{"vip", "a"}, {"vip", "z"}, {"2", "second"}, {"2", "first"}, {"default", "z"}, {"default", "a"}}
-	for i, p := range want {
-		if rows[i].Group != p.Group || rows[i].Model != p.Model {
-			t.Fatalf("at %d: want %+v got %+v", i, p, rows[i])
-		}
+	require.Len(t, rows, 3)
+	groups := map[string]int{}
+	for _, row := range rows {
+		groups[row.Group]++
 	}
-	// Current configuration order must also reorder an older cached snapshot.
-	if err := json.Unmarshal([]byte(`{"group_order":["default","2","vip"]}`), &cfg); err != nil {
-		t.Fatal(err)
-	}
-	cfg.SortRows(rows)
-	if rows[0].Group != "default" || rows[0].Model != "z" {
-		t.Fatalf("old snapshot not reordered: %+v", rows)
-	}
-	cfg.GroupOrder = []string{"default", "default"}
-	if cfg.Validate() == nil {
-		t.Fatal("duplicate group order must be rejected")
-	}
-	cfg.GroupOrder = []string{"missing"}
-	if cfg.Validate() == nil {
-		t.Fatal("unconfigured order group must be rejected")
-	}
+	assert.Equal(t, map[string]int{"default": 1, "2": 1, "vip": 1}, groups)
 }
 
 func TestChannelHealthHourlyBucketBoundary(t *testing.T) {
@@ -346,28 +308,31 @@ func TestChannelHealthHourlyBucketBoundary(t *testing.T) {
 }
 
 func TestChannelHealthPlatformValidation(t *testing.T) {
- cfg := DefaultChannelHealthConfig()
- cfg.Platforms = []ChannelHealthPlatform{{Name:"OpenAI", Groups:[]string{"gpt"}}, {Name:"Anthropic", Groups:[]string{"claude"}}}
- require.NoError(t,cfg.Validate())
- for _, platforms := range [][]ChannelHealthPlatform{
-  {{Name:"",Groups:[]string{"a"}}},
-  {{Name:"Other"}}, {{Name:"其他"}},
-  {{Name:"OpenAI"},{Name:"OpenAI"}},
-  {{Name:"A",Groups:[]string{"same"}}, {Name:"B",Groups:[]string{"same"}}},
-  {{Name:"A",Groups:[]string{"a","a"}}},
- } { cfg.Platforms=platforms;require.Error(t,cfg.Validate()) }
+	cfg := DefaultChannelHealthConfig()
+	cfg.Platforms = []ChannelHealthPlatform{{Name: "OpenAI", Groups: []string{"gpt"}}, {Name: "Anthropic", Groups: []string{"claude"}}}
+	require.NoError(t, cfg.Validate())
+	for _, platforms := range [][]ChannelHealthPlatform{
+		{{Name: "", Groups: []string{"a"}}},
+		{{Name: "Other"}}, {{Name: "其他"}},
+		{{Name: "OpenAI"}, {Name: "OpenAI"}},
+		{{Name: "A", Groups: []string{"same"}}, {Name: "B", Groups: []string{"same"}}},
+		{{Name: "A", Groups: []string{"a", "a"}}},
+	} {
+		cfg.Platforms = platforms
+		require.Error(t, cfg.Validate())
+	}
 }
 func TestChannelHealthVisiblePlatforms(t *testing.T) {
- cfg := DefaultChannelHealthConfig()
- cfg.Platforms=[]ChannelHealthPlatform{{Name:"OpenAI",Groups:[]string{"public","private"}},{Name:"Hidden",Groups:[]string{"secret"}}}
- visible:=cfg.VisiblePlatforms([]ChannelHealthRow{{Group:"public"}})
- require.Equal(t,[]ChannelHealthPlatform{{Name:"OpenAI",Groups:[]string{"public"}}},visible)
- require.Equal(t,[]string{"public","private"},cfg.Platforms[0].Groups)
- // Platform membership changes only layout, never visibility or existing metrics.
- require.True(t,cfg.AllowsPair("unassigned","model"))
- cfg.GroupModels=map[string][]string{"public":{"selected"}}
- require.False(t,cfg.AllowsPair("private","selected"))
- require.False(t,cfg.AllowsPair("public","other-model"))
+	cfg := DefaultChannelHealthConfig()
+	cfg.Platforms = []ChannelHealthPlatform{{Name: "OpenAI", Groups: []string{"public", "private"}}, {Name: "Hidden", Groups: []string{"secret"}}}
+	visible := cfg.VisiblePlatforms([]ChannelHealthRow{{Group: "public"}})
+	require.Equal(t, []ChannelHealthPlatform{{Name: "OpenAI", Groups: []string{"public"}}}, visible)
+	require.Equal(t, []string{"public", "private"}, cfg.Platforms[0].Groups)
+	// Platform membership changes only layout, never visibility or existing metrics.
+	require.True(t, cfg.AllowsPair("unassigned", "model"))
+	cfg.GroupModels = map[string][]string{"public": {"selected"}}
+	require.False(t, cfg.AllowsPair("private", "selected"))
+	require.False(t, cfg.AllowsPair("public", "other-model"))
 }
 
 func TestChannelHealthCacheUsageSemantics(t *testing.T) {
@@ -420,9 +385,9 @@ func TestChannelHealthAnthropicWeightedCacheAndBucket(t *testing.T) {
 	}
 	row := BuildChannelHealth(logs, []ChannelHealthPair{{"claude", "m"}}, now, cfg).Rows[0]
 	require.NotNil(t, row.CacheRate)
-	assert.InDelta(t,(8000.0/8408.0+9000.0/9508.0)*50,*row.CacheRate,0.000001)
+	assert.InDelta(t, (8000.0/8408.0+9000.0/9508.0)*50, *row.CacheRate, 0.000001)
 	require.NotNil(t, row.Buckets[23].CacheRate)
-	assert.InDelta(t,(8000.0/8408.0+9000.0/9508.0)*50,*row.Buckets[23].CacheRate,0.000001)
+	assert.InDelta(t, (8000.0/8408.0+9000.0/9508.0)*50, *row.Buckets[23].CacheRate, 0.000001)
 	// Semantic repair must not publish private token counts or request identifiers.
 	encoded, err := json.Marshal(row)
 	require.NoError(t, err)
@@ -432,108 +397,177 @@ func TestChannelHealthAnthropicWeightedCacheAndBucket(t *testing.T) {
 }
 
 func TestChannelHealthAnthropicZeroReadRate(t *testing.T) {
- cfg := DefaultChannelHealthConfig(); cfg.MinimumSamples = 1
- now := int64(200000)
- for _, tc := range []struct {name, meta string; prompt int; valid bool}{
-  {"new write", `{"usage_semantic":"anthropic","cache_tokens":0,"cache_write_tokens":8000}`,8,true},
-  {"ordinary input", `{"usage_semantic":"anthropic","cache_tokens":0}`,8000,true},
-  {"legacy anthropic", `{"claude":true,"cache_tokens":0,"cache_creation_tokens":8000}`,8,true},
-  {"explicit total", `{"usage_semantic":"anthropic","cache_tokens":0,"input_tokens_total":8000}`,8,true},
-  {"zero input", `{"usage_semantic":"anthropic","cache_tokens":0}`,0,false},
-  {"missing read unknown", `{"usage_semantic":"anthropic","cache_write_tokens":8000}`,8,false},
-  {"local count unknown", `{"usage_semantic":"anthropic","cache_tokens":0,"admin_info":{"local_count_tokens":true}}`,8000,false},
- } { t.Run(tc.name,func(t *testing.T){
-  row:=BuildChannelHealth([]ChannelHealthLog{{Id:1,CreatedAt:now-1,Type:LogTypeConsume,Group:"a",ModelName:"m",PromptTokens:tc.prompt,Other:tc.meta}},[]ChannelHealthPair{{"a","m"}},now,cfg).Rows[0]
-  assert.Nil(t,row.CacheRate)
-  assert.Nil(t,row.Buckets[23].CacheRate)
- })}
+	cfg := DefaultChannelHealthConfig()
+	cfg.MinimumSamples = 1
+	now := int64(200000)
+	for _, tc := range []struct {
+		name, meta string
+		prompt     int
+		valid      bool
+	}{
+		{"new write", `{"usage_semantic":"anthropic","cache_tokens":0,"cache_write_tokens":8000}`, 8, true},
+		{"ordinary input", `{"usage_semantic":"anthropic","cache_tokens":0}`, 8000, true},
+		{"legacy anthropic", `{"claude":true,"cache_tokens":0,"cache_creation_tokens":8000}`, 8, true},
+		{"explicit total", `{"usage_semantic":"anthropic","cache_tokens":0,"input_tokens_total":8000}`, 8, true},
+		{"zero input", `{"usage_semantic":"anthropic","cache_tokens":0}`, 0, false},
+		{"missing read unknown", `{"usage_semantic":"anthropic","cache_write_tokens":8000}`, 8, false},
+		{"local count unknown", `{"usage_semantic":"anthropic","cache_tokens":0,"admin_info":{"local_count_tokens":true}}`, 8000, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := BuildChannelHealth([]ChannelHealthLog{{Id: 1, CreatedAt: now - 1, Type: LogTypeConsume, Group: "a", ModelName: "m", PromptTokens: tc.prompt, Other: tc.meta}}, []ChannelHealthPair{{"a", "m"}}, now, cfg).Rows[0]
+			assert.Nil(t, row.CacheRate)
+			assert.Nil(t, row.Buckets[23].CacheRate)
+		})
+	}
 }
-
 
 func TestChannelHealthThreeSamplesWithinTen(t *testing.T) {
- now:=int64(200000);logs:=[]ChannelHealthLog{}
- for i:=1;i<=12;i++ {logs=append(logs,ChannelHealthLog{Id:i,CreatedAt:now-int64(i),Type:LogTypeConsume,Group:"a",ModelName:"m",PromptTokens:100,RequestId:fmt.Sprintf("sample-%d",i),Other:fmt.Sprintf(`{"frt":%d,"cache_tokens":%d}`,i*100,i*10)})}
- logs[0].Type=LogTypeError
- logs[1].Other=`{"frt":0,"cache_tokens":0}`
- ttft,cache,nlat,ncache,examined:=channelHealthDisplaySamples(logs)
- require.NotNil(t,ttft);assert.Equal(t,float64(400),*ttft);assert.Equal(t,float64(40),*cache);assert.Equal(t,3,nlat);assert.Equal(t,3,ncache);assert.Equal(t,5,examined)
- // Any positive sample older than the ten-request bound must not be used.
- for i:=0;i<10;i++ {logs[i].Type=LogTypeConsume;logs[i].Other=`{"frt":0,"cache_tokens":0}`}
- ttft,cache,nlat,ncache,examined=channelHealthDisplaySamples(logs)
- assert.Equal(t,float64(0),*ttft);assert.Equal(t,float64(0),*cache);assert.Equal(t,0,nlat);assert.Equal(t,0,ncache);assert.Equal(t,10,examined)
- for i:=0;i<10;i++ {logs[i].Type=LogTypeError}
- ttft,cache,_,_,_=channelHealthDisplaySamples(logs);assert.Nil(t,ttft);assert.Nil(t,cache)
+	now := int64(200000)
+	logs := []ChannelHealthLog{}
+	for i := 1; i <= 12; i++ {
+		logs = append(logs, ChannelHealthLog{Id: i, CreatedAt: now - int64(i), Type: LogTypeConsume, Group: "a", ModelName: "m", PromptTokens: 100, RequestId: fmt.Sprintf("sample-%d", i), Other: fmt.Sprintf(`{"frt":%d,"cache_tokens":%d}`, i*100, i*10)})
+	}
+	logs[0].Type = LogTypeError
+	logs[1].Other = `{"frt":0,"cache_tokens":0}`
+	ttft, cache, nlat, ncache, examined := channelHealthDisplaySamples(logs)
+	require.NotNil(t, ttft)
+	assert.Equal(t, float64(400), *ttft)
+	assert.Equal(t, float64(40), *cache)
+	assert.Equal(t, 3, nlat)
+	assert.Equal(t, 3, ncache)
+	assert.Equal(t, 5, examined)
+	// Any positive sample older than the ten-request bound must not be used.
+	for i := 0; i < 10; i++ {
+		logs[i].Type = LogTypeConsume
+		logs[i].Other = `{"frt":0,"cache_tokens":0}`
+	}
+	ttft, cache, nlat, ncache, examined = channelHealthDisplaySamples(logs)
+	assert.Equal(t, float64(0), *ttft)
+	assert.Equal(t, float64(0), *cache)
+	assert.Equal(t, 0, nlat)
+	assert.Equal(t, 0, ncache)
+	assert.Equal(t, 10, examined)
+	for i := 0; i < 10; i++ {
+		logs[i].Type = LogTypeError
+	}
+	ttft, cache, _, _, _ = channelHealthDisplaySamples(logs)
+	assert.Nil(t, ttft)
+	assert.Nil(t, cache)
 }
 func TestChannelHealthSamplesIndependentAndWeighted(t *testing.T) {
- logs:=[]ChannelHealthLog{
- {Id:3,CreatedAt:3,Type:LogTypeConsume,PromptTokens:100,Other:`{"frt":-1000,"cache_tokens":90}`},
- {Id:2,CreatedAt:2,Type:LogTypeConsume,PromptTokens:900,Other:`{"frt":2000,"cache_tokens":90}`},
- {Id:1,CreatedAt:1,Type:LogTypeConsume,PromptTokens:100,Other:`{"frt":1000,"cache_tokens":0,"stream_status":{"status":"error"}}`},
- }
- ttft,cache,nlat,ncache,_:=channelHealthDisplaySamples(logs)
- assert.Equal(t,float64(2000),*ttft);assert.Equal(t,float64(18),*cache);assert.Equal(t,1,nlat);assert.Equal(t,2,ncache)
+	logs := []ChannelHealthLog{
+		{Id: 3, CreatedAt: 3, Type: LogTypeConsume, PromptTokens: 100, Other: `{"frt":-1000,"cache_tokens":90}`},
+		{Id: 2, CreatedAt: 2, Type: LogTypeConsume, PromptTokens: 900, Other: `{"frt":2000,"cache_tokens":90}`},
+		{Id: 1, CreatedAt: 1, Type: LogTypeConsume, PromptTokens: 100, Other: `{"frt":1000,"cache_tokens":0,"stream_status":{"status":"error"}}`},
+	}
+	ttft, cache, nlat, ncache, _ := channelHealthDisplaySamples(logs)
+	assert.Equal(t, float64(2000), *ttft)
+	assert.Equal(t, float64(18), *cache)
+	assert.Equal(t, 1, nlat)
+	assert.Equal(t, 2, ncache)
 }
 func TestChannelHealthCardsAllOutcomesAndSampleMetrics(t *testing.T) {
- cfg:=DefaultChannelHealthConfig();cfg.MinimumSamples=1;now:=int64(200000)
- logs:=[]ChannelHealthLog{
- {Id:1,CreatedAt:now-20,Type:LogTypeConsume,Group:"a",ModelName:"m",RequestId:"success",PromptTokens:100,Other:`{"frt":1500,"cache_tokens":25}`},
- {Id:2,CreatedAt:now-10,Type:LogTypeError,Group:"a",ModelName:"m",RequestId:"failure"},
- }
- row:=BuildChannelHealth(logs,[]ChannelHealthPair{{"a","m"}},now,cfg).Rows[0]
- assert.Equal(t,float64(50),*row.SuccessRate);assert.Equal(t,2,row.SampleCount);assert.Equal(t,float64(1500),*row.TTFTMs);assert.Equal(t,float64(25),*row.CacheRate);assert.Equal(t,1,row.TTFTSamples);assert.Equal(t,2,row.ExaminedSamples)
+	cfg := DefaultChannelHealthConfig()
+	cfg.MinimumSamples = 1
+	now := int64(200000)
+	logs := []ChannelHealthLog{
+		{Id: 1, CreatedAt: now - 20, Type: LogTypeConsume, Group: "a", ModelName: "m", RequestId: "success", PromptTokens: 100, Other: `{"frt":1500,"cache_tokens":25}`},
+		{Id: 2, CreatedAt: now - 10, Type: LogTypeError, Group: "a", ModelName: "m", RequestId: "failure"},
+	}
+	row := BuildChannelHealth(logs, []ChannelHealthPair{{"a", "m"}}, now, cfg).Rows[0]
+	assert.Equal(t, float64(50), *row.SuccessRate)
+	assert.Equal(t, 2, row.SampleCount)
+	assert.Equal(t, float64(1500), *row.TTFTMs)
+	assert.Equal(t, float64(25), *row.CacheRate)
+	assert.Equal(t, 1, row.TTFTSamples)
+	assert.Equal(t, 2, row.ExaminedSamples)
 }
 func TestChannelHealthReadersKeepOldSnapshotDuringRefresh(t *testing.T) {
- healthState.Lock();oldData,oldErr,oldRefreshing:=healthState.data,healthState.err,healthState.refreshing
- healthState.data=&ChannelHealthSnapshot{UpdatedAt:3600,Rows:[]ChannelHealthRow{{Group:"a",Model:"m"}}};healthState.refreshing=true;healthState.err=errors.New("refresh failed");healthState.Unlock()
- t.Cleanup(func(){healthState.Lock();healthState.data,healthState.err,healthState.refreshing=oldData,oldErr,oldRefreshing;healthState.Unlock()})
- s,err:=CachedChannelHealth();require.NoError(t,err);assert.True(t,s.Refreshing);assert.True(t,s.LastRefreshFailed);assert.Equal(t,int64(3600),s.UpdatedAt)
+	healthState.Lock()
+	oldData, oldErr, oldRefreshing := healthState.data, healthState.err, healthState.refreshing
+	healthState.data = &ChannelHealthSnapshot{UpdatedAt: 3600, Rows: []ChannelHealthRow{{Group: "a", Model: "m"}}}
+	healthState.refreshing = true
+	healthState.err = errors.New("refresh failed")
+	healthState.Unlock()
+	t.Cleanup(func() {
+		healthState.Lock()
+		healthState.data, healthState.err, healthState.refreshing = oldData, oldErr, oldRefreshing
+		healthState.Unlock()
+	})
+	s, err := CachedChannelHealth()
+	require.NoError(t, err)
+	assert.True(t, s.Refreshing)
+	assert.True(t, s.LastRefreshFailed)
+	assert.Equal(t, int64(3600), s.UpdatedAt)
 }
 
 func TestChannelHealthManualRefreshIncludesCurrentHour(t *testing.T) {
- cfg:=DefaultChannelHealthConfig();cfg.MinimumSamples=1
- boundary:=int64(720000);now:=boundary+1800;start:=boundary-23*3600
- logs:=[]ChannelHealthLog{{Id:1,CreatedAt:boundary+100,Type:LogTypeConsume,Group:"a",ModelName:"m",RequestId:"new",PromptTokens:100,Other:`{"frt":500,"cache_tokens":50}`},{Id:2,CreatedAt:now+1,Type:LogTypeError,Group:"a",ModelName:"m",RequestId:"future"},{Id:3,CreatedAt:start-1,Type:LogTypeError,Group:"a",ModelName:"m",RequestId:"old"}}
- row:=buildChannelHealthThrough(logs,[]ChannelHealthPair{{"a","m"}},now,start,cfg).Rows[0]
- assert.Equal(t,1,row.SampleCount);assert.Equal(t,boundary,row.Buckets[23].Start);assert.Equal(t,1,row.Buckets[23].SampleCount);assert.Equal(t,float64(50),*row.CacheRate)
- for _,b:=range row.Buckets {assert.Equal(t,int64(0),b.Start%3600)}
+	cfg := DefaultChannelHealthConfig()
+	cfg.MinimumSamples = 1
+	boundary := int64(720000)
+	now := boundary + 1800
+	start := boundary - 23*3600
+	logs := []ChannelHealthLog{{Id: 1, CreatedAt: boundary + 100, Type: LogTypeConsume, Group: "a", ModelName: "m", RequestId: "new", PromptTokens: 100, Other: `{"frt":500,"cache_tokens":50}`}, {Id: 2, CreatedAt: now + 1, Type: LogTypeError, Group: "a", ModelName: "m", RequestId: "future"}, {Id: 3, CreatedAt: start - 1, Type: LogTypeError, Group: "a", ModelName: "m", RequestId: "old"}}
+	row := buildChannelHealthThrough(logs, []ChannelHealthPair{{"a", "m"}}, now, start, cfg).Rows[0]
+	assert.Equal(t, 1, row.SampleCount)
+	assert.Equal(t, boundary, row.Buckets[23].Start)
+	assert.Equal(t, 1, row.Buckets[23].SampleCount)
+	assert.Equal(t, float64(50), *row.CacheRate)
+	for _, b := range row.Buckets {
+		assert.Equal(t, int64(0), b.Start%3600)
+	}
 }
 
 func TestChannelHealthHourlyPositiveRequestMean(t *testing.T) {
- end:=int64(200000)
- logs:=[]ChannelHealthLog{}
- for i:=0;i<15;i++ {logs=append(logs,ChannelHealthLog{Id:i+1,CreatedAt:end-int64(i)-1,Type:LogTypeConsume,PromptTokens:100,Other:`{"cache_tokens":90}`})}
- // Equal request weights: include an older low-rate request with larger input.
- logs=append(logs,ChannelHealthLog{CreatedAt:end-3600,Type:LogTypeConsume,PromptTokens:900,Other:`{"cache_tokens":90}`})
- for _,l:=range []ChannelHealthLog{
- {CreatedAt:end-3601,Type:LogTypeConsume,PromptTokens:100,Other:`{"cache_tokens":1}`},
- {CreatedAt:end,Type:LogTypeConsume,PromptTokens:100,Other:`{"cache_tokens":1}`},
- {CreatedAt:end-1,Type:LogTypeConsume,PromptTokens:100,Other:`{"cache_tokens":0}`},
- {CreatedAt:end-1,Type:LogTypeConsume,PromptTokens:100,Other:`{}`},
- {CreatedAt:end-1,Type:LogTypeError,PromptTokens:100,Other:`{"cache_tokens":99}`},
- {CreatedAt:end-1,Type:LogTypeConsume,PromptTokens:100,Other:`{"cache_tokens":99,"stream_status":{"response_status":"incomplete"}}`},
- {CreatedAt:end-1,Type:LogTypeConsume,PromptTokens:100,Other:`{"cache_tokens":99,"admin_info":{"local_count_tokens":true}}`},
- } {logs=append(logs,l)}
- rate,count:=channelHealthHourCacheRate(logs,end)
- require.NotNil(t,rate);assert.Equal(t,16,count);assert.InDelta(t,85.0,*rate,0.000001)
- rate,count=channelHealthHourCacheRate(logs,end+7200);assert.Nil(t,rate);assert.Zero(t,count)
- rate,count=channelHealthHourCacheRate([]ChannelHealthLog{{CreatedAt:end-1,Type:LogTypeConsume,PromptTokens:100,Other:`{"cache_tokens":0}`}},end);assert.Nil(t,rate);assert.Zero(t,count)
+	end := int64(200000)
+	logs := []ChannelHealthLog{}
+	for i := 0; i < 15; i++ {
+		logs = append(logs, ChannelHealthLog{Id: i + 1, CreatedAt: end - int64(i) - 1, Type: LogTypeConsume, PromptTokens: 100, Other: `{"cache_tokens":90}`})
+	}
+	// Equal request weights: include an older low-rate request with larger input.
+	logs = append(logs, ChannelHealthLog{CreatedAt: end - 3600, Type: LogTypeConsume, PromptTokens: 900, Other: `{"cache_tokens":90}`})
+	for _, l := range []ChannelHealthLog{
+		{CreatedAt: end - 3601, Type: LogTypeConsume, PromptTokens: 100, Other: `{"cache_tokens":1}`},
+		{CreatedAt: end, Type: LogTypeConsume, PromptTokens: 100, Other: `{"cache_tokens":1}`},
+		{CreatedAt: end - 1, Type: LogTypeConsume, PromptTokens: 100, Other: `{"cache_tokens":0}`},
+		{CreatedAt: end - 1, Type: LogTypeConsume, PromptTokens: 100, Other: `{}`},
+		{CreatedAt: end - 1, Type: LogTypeError, PromptTokens: 100, Other: `{"cache_tokens":99}`},
+		{CreatedAt: end - 1, Type: LogTypeConsume, PromptTokens: 100, Other: `{"cache_tokens":99,"stream_status":{"response_status":"incomplete"}}`},
+		{CreatedAt: end - 1, Type: LogTypeConsume, PromptTokens: 100, Other: `{"cache_tokens":99,"admin_info":{"local_count_tokens":true}}`},
+	} {
+		logs = append(logs, l)
+	}
+	rate, count := channelHealthHourCacheRate(logs, end)
+	require.NotNil(t, rate)
+	assert.Equal(t, 16, count)
+	assert.InDelta(t, 85.0, *rate, 0.000001)
+	rate, count = channelHealthHourCacheRate(logs, end+7200)
+	assert.Nil(t, rate)
+	assert.Zero(t, count)
+	rate, count = channelHealthHourCacheRate([]ChannelHealthLog{{CreatedAt: end - 1, Type: LogTypeConsume, PromptTokens: 100, Other: `{"cache_tokens":0}`}}, end)
+	assert.Nil(t, rate)
+	assert.Zero(t, count)
 }
 
-func TestChannelHealthCardsMirrorHourlyAllRequests(t *testing.T) {
- end:=int64(720000);cfg:=DefaultChannelHealthConfig();cfg.MinimumSamples=1
- pairs:=[]ChannelHealthPair{{"a","chosen"},{"b","chosen"},{"a","other"}}
- logs:=[]ChannelHealthLog{}
- for i:=0;i<15;i++ {logs=append(logs,ChannelHealthLog{Id:i+1,CreatedAt:end-int64(i)-1,Type:LogTypeConsume,Group:"a",ModelName:"chosen",RequestId:fmt.Sprint(i),PromptTokens:100,Other:fmt.Sprintf(`{"frt":%d,"cache_tokens":90}`,(i+1)*100)})}
- logs=append(logs,
- ChannelHealthLog{Id:30,CreatedAt:end-3600,Type:LogTypeError,Group:"a",ModelName:"chosen",RequestId:"err",Other:`{"frt":2400}`},
- ChannelHealthLog{Id:31,CreatedAt:end-3601,Type:LogTypeConsume,Group:"a",ModelName:"chosen",RequestId:"prior",PromptTokens:100,Other:`{"frt":9999,"cache_tokens":1}`},
- ChannelHealthLog{Id:32,CreatedAt:end-1,Type:LogTypeConsume,Group:"a",ModelName:"other",PromptTokens:100,Other:`{"frt":9999,"cache_tokens":1}`},
- ChannelHealthLog{Id:33,CreatedAt:end-1,Type:LogTypeConsume,Group:"b",ModelName:"chosen",PromptTokens:100,Other:`{"frt":9999,"cache_tokens":1}`},
- ChannelHealthLog{Id:34,CreatedAt:end-1,Type:LogTypeConsume,Group:"a",ModelName:"chosen",RequestId:"zero",PromptTokens:100,Other:`{"cache_tokens":0}`},
- ChannelHealthLog{Id:35,CreatedAt:end-1,Type:LogTypeConsume,Group:"a",ModelName:"chosen",RequestId:"missing",PromptTokens:100,Other:`{}`})
- snap:=BuildChannelHealth(logs,pairs,end,cfg)
- for _,r:=range snap.Rows {assert.Equal(t,r.Buckets[23].ChannelHealthMetric,r.ChannelHealthMetric);if r.Group=="a"&&r.Model=="chosen" {assert.Equal(t,18,r.SampleCount);assert.Equal(t,17,r.SuccessCount);assert.Equal(t,1,r.FailureCount);assert.InDelta(t,17.0/18*100,*r.SuccessRate,0.00001);assert.InDelta(t,900.0,*r.TTFTMs,0.00001);assert.InDelta(t,90.0,*r.CacheRate,0.00001);assert.Equal(t,15,r.CacheSamples);assert.Equal(t,16,r.TTFTSamples)}}
- // Empty latest hour stays empty instead of falling back to an older hour.
- snap=BuildChannelHealth(logs,pairs,end+3600,cfg)
- for _,r:=range snap.Rows {assert.Zero(t,r.SampleCount);assert.Nil(t,r.SuccessRate);assert.Nil(t,r.TTFTMs);assert.Nil(t,r.CacheRate)}
+func TestChannelHealthCardsAggregateModelsPerGroup(t *testing.T) {
+	end := int64(720000)
+	cfg := DefaultChannelHealthConfig()
+	cfg.MinimumSamples = 1
+	pairs := []ChannelHealthPair{{"a", "chosen"}, {"a", "other"}, {"b", "chosen"}}
+	logs := []ChannelHealthLog{
+		{Id: 1, CreatedAt: end - 10, Type: LogTypeConsume, Group: "a", ModelName: "chosen", RequestId: "one", PromptTokens: 100, Other: `{"frt":1000,"cache_tokens":50}`},
+		{Id: 2, CreatedAt: end - 9, Type: LogTypeConsume, Group: "a", ModelName: "other", RequestId: "two", PromptTokens: 100, Other: `{"frt":3000,"cache_tokens":50}`},
+		{Id: 3, CreatedAt: end - 8, Type: LogTypeError, Group: "a", ModelName: "other", RequestId: "three"},
+		{Id: 4, CreatedAt: end - 7, Type: LogTypeConsume, Group: "b", ModelName: "chosen", RequestId: "four", PromptTokens: 100, Other: `{"frt":9000,"cache_tokens":10}`},
+	}
+	snap := BuildChannelHealth(logs, pairs, end, cfg)
+	require.Len(t, snap.Rows, 2)
+	byGroup := map[string]ChannelHealthRow{}
+	for _, row := range snap.Rows {
+		byGroup[row.Group] = row
+	}
+	assert.Equal(t, 3, byGroup["a"].SampleCount)
+	assert.InDelta(t, 2000, *byGroup["a"].TTFTMs, 0.001)
+	assert.Equal(t, 3, byGroup["a"].Buckets[23].SampleCount)
+	assert.Equal(t, 1, byGroup["b"].SampleCount)
 }

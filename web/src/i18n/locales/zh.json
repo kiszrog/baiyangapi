@@ -7548,5 +7548,16 @@
     "Platform settings {{index}}": "平台设置 {{index}}",
     "Disabled; fell back to factory": "已禁用；已回落出厂版",
     "Factory": "出厂"
-  }
+  },
+  "Display model": "显示模型",
+  "Display model for": "显示模型",
+  "Group display settings": "分组显示设置",
+  "All available groups are included automatically. Set a display model name and platform for each group.": "自动包含所有可用分组，可为每个分组设置平台和显示模型名。",
+  "Platform for": "所属平台",
+  "User multiplier": "用户倍率",
+  "Cache read rate · last 24 hours": "近 24 小时缓存读取率",
+  "Success rate · last 24 hours": "近 24 小时成功率",
+  "First token latency · last 24 hours": "近 24 小时首字延迟",
+  "Platform for {{group}}": "{{group}} 所属平台",
+  "Display model for {{group}}": "{{group}} 显示模型"
 }

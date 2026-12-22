@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"sort"
 
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
@@ -28,29 +29,45 @@ func GetChannelHealth(c *gin.Context) {
 	ratios := ratio_setting.GetGroupRatioCopy()
 	rows := make([]model.ChannelHealthRow, 0, len(snapshot.Rows))
 	groups := []gin.H{}
-	seen := map[string]bool{}
+	names := make([]string, 0, len(visible))
+	for name := range visible {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		label := visible[name]
+		if label == "" {
+			label = name
+		}
+		ratio, hasRatio := ratios[name]
+		var ratioValue any
+		if hasRatio {
+			ratioValue = ratio
+		}
+		groups = append(groups, gin.H{"name": name, "label": label, "ratio": ratioValue, "display_model": cfg.DisplayModels[name]})
+	}
 	cfg.SortRows(snapshot.Rows)
 	for _, row := range snapshot.Rows {
-		label, ok := visible[row.Group]
-		if !ok || !cfg.AllowsPair(row.Group, row.Model) {
+		if _, ok := visible[row.Group]; !ok {
 			continue
 		}
-		rows = append(rows, row)
-		if !seen[row.Group] {
-			if label == "" {
-				label = row.Group
-			}
-			groups = append(groups, gin.H{"name": row.Group, "label": label, "ratio": ratios[row.Group]})
-			seen[row.Group] = true
+		if display := cfg.DisplayModels[row.Group]; display != "" {
+			row.Model = display
 		}
+		rows = append(rows, row)
 	}
-	if err := model.ApplyChannelHealthBenchmarkCache(rows); err != nil {
-		c.JSON(503, gin.H{"success": false, "message": "Channel cache display data is unavailable"})
-		return
-	}
+
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"enabled": true, "updated_at": snapshot.UpdatedAt, "captured_at":snapshot.CapturedAt, "next_update_at":snapshot.NextUpdateAt, "refreshing":snapshot.Refreshing,"last_refresh_failed":snapshot.LastRefreshFailed, "window_seconds": snapshot.WindowSeconds, "refresh_seconds": snapshot.RefreshSeconds, "rows": rows, "groups": groups, "platforms": cfg.VisiblePlatforms(rows), "source": "real_requests", "minimum_samples": cfg.MinimumSamples}})
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"enabled": true, "updated_at": snapshot.UpdatedAt, "captured_at": snapshot.CapturedAt, "next_update_at": snapshot.NextUpdateAt, "refreshing": snapshot.Refreshing, "last_refresh_failed": snapshot.LastRefreshFailed, "window_seconds": snapshot.WindowSeconds, "refresh_seconds": snapshot.RefreshSeconds, "rows": rows, "groups": groups, "platforms": cfg.VisiblePlatformsForGroups(groupVisibility(visible)), "source": "real_requests", "minimum_samples": cfg.MinimumSamples}})
 }
+func groupVisibility(visible map[string]string) map[string]bool {
+	groups := make(map[string]bool, len(visible))
+	for name := range visible {
+		groups[name] = true
+	}
+	return groups
+}
+
 func GetChannelHealthConfig(c *gin.Context) {
 	cfg, err := model.ReadChannelHealthConfig()
 	if err != nil {
