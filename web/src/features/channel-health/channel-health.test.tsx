@@ -150,8 +150,22 @@ it('labels warning cards and history as unhealthy without relabeling insufficien
   const metric={success_rate:100,ttft_ms:1200,duration_ms:null,cache_rate:80,status:'healthy',last_seen:100,buckets:[]}
   state.data={enabled:true,refresh_seconds:60,platforms:[{name:'Anthropic',groups:['b']},{name:'OpenAI',groups:['a']}],rows:[{...metric,group:'a',model:'one'},{...metric,group:'b',model:'two'},{...metric,group:'c',model:'three'}]}
   render(<ChannelHealth />)
-  expect([...document.querySelectorAll('.health-platform')].map(e=>e.getAttribute('aria-label'))).toEqual(['Anthropic','OpenAI','Other'])
-  expect([...document.querySelectorAll('.health-card h2')].map(e=>e.textContent)).toEqual(['b','a','c'])
+  expect(screen.getByRole('heading',{name:'b'})).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:/OpenAI/}))
+  expect(screen.queryByRole('heading',{name:'b'})).toBeNull()
+  expect(screen.getByRole('heading',{name:'a'})).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:/Other/}))
+  expect(screen.getByRole('heading',{name:'c'})).toBeTruthy()
+ })
+ it('shows one card per group and switches its model metrics',()=>{
+  const base={group:'shared',ttft_ms:null,cache_rate:null,buckets:[],status:'healthy'}
+  state.data={enabled:true,rows:[{...base,model:'alpha',success_rate:99},{...base,model:'beta',success_rate:75}]}
+  render(<ChannelHealth />)
+  expect(document.querySelectorAll('.health-card')).toHaveLength(1)
+  expect(screen.getByText('99%')).toBeTruthy()
+  fireEvent.change(screen.getByRole('combobox',{name:'Model'}),{target:{value:'beta'}})
+  expect(screen.getByText('75%')).toBeTruthy()
+  expect(screen.queryByText('99%')).toBeNull()
  })
  it('saves platform membership alongside unchanged model rules',async()=>{
   const user=userEvent.setup();state.root=true;state.data={enabled:true,refresh_seconds:60,rows:[]}
