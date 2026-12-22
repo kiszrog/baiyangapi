@@ -140,7 +140,15 @@ export function ChannelHealth() {
      const meta = data?.groups?.find(g => g.name === name)
      const display = displayModels[name] || meta?.display_model || row?.model || '—'
      const status = row?.status ?? 'unknown'
-     const bucketRows = row?.buckets ?? []
+     const bucketStart = Math.floor((data?.updated_at ?? Date.now() / 1000) / 3600) * 3600 - 86400
+     const bucketRows = row?.buckets ?? Array.from({ length: 24 }, (_, index) => ({
+      start: bucketStart + index * 3600,
+      status: 'unknown' as HealthState,
+      success_rate: null,
+      ttft_ms: null,
+      duration_ms: null,
+      cache_rate: null,
+     }))
      return <article key={name} className='health-card bg-card min-w-0 rounded-xl border p-4'>
       <header className='flex items-start justify-between gap-3'>
        <h2 className='break-words text-xl font-semibold tracking-tight'>{name}</h2>

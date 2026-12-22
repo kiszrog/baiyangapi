@@ -34,6 +34,8 @@ describe('Channel health public page',()=>{
   expect(screen.getByRole('heading',{name:'quiet'})).toBeTruthy()
   expect(screen.getByText('Insufficient data')).toBeTruthy()
   expect(screen.getByText('quiet-v1')).toBeTruthy()
+  expect(document.querySelectorAll('.health-segment')).toHaveLength(24)
+  expect(document.querySelectorAll('.health-segment.health-unknown')).toHaveLength(24)
  })
  it('filters by the selected platform and groups all model metrics into one card',()=>{
   state.data={enabled:true,platforms:[{name:'OpenAI',groups:['a']},{name:'Anthropic',groups:['b']}],groups:[{name:'a',label:'a',ratio:0.5},{name:'b',label:'b',ratio:1}],rows:[row('a','one'),row('a','two'),row('b','claude'),row('c','other')]}
