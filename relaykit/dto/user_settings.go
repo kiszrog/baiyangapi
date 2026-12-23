@@ -1,6 +1,7 @@
 package dto
 
 type UserSetting struct {
+	AiReviewNotifyEnabled            *bool   `json:"ai_review_notify_enabled,omitempty"`             // 是否接收 AI 审核违规通知（仅管理员），未设置时 root 接收、其他管理员不接收
 	NotifyType                       string  `json:"notify_type,omitempty"`                          // QuotaWarningType 额度预警类型
 	QuotaWarningThreshold            float64 `json:"quota_warning_threshold,omitempty"`              // QuotaWarningThreshold 额度预警阈值
 	QuotaWarningEnabled              *bool   `json:"quota_warning_enabled,omitempty"`                // 是否接收余额不足提醒，未设置时接收

@@ -19,6 +19,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/setting/request_plugin_setting"
+	"github.com/QuantumNous/new-api/setting/risk_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 
 	"github.com/gin-gonic/gin"
@@ -110,6 +111,7 @@ func GetOptions(c *gin.Context) {
 	options = append(options, &model.Option{
 		Key: "ResendKeyConfigured", Value: strconv.FormatBool(strings.TrimSpace(common.OptionMap["ResendApiKey"]) != ""),
 	})
+	options = append(options, &model.Option{Key: "ai_review_setting.api_key_configured", Value: strconv.FormatBool(risk_setting.IsAIReviewAPIKeyConfigured())})
 	common.OptionMapRWMutex.Unlock()
 	// Display the same effective expressions used by pricing and settlement,
 	// including built-in defaults absent from persisted administrator options.
@@ -138,6 +140,32 @@ func GetOptions(c *gin.Context) {
 type OptionUpdateRequest struct {
 	Key   string `json:"key"`
 	Value any    `json:"value"`
+}
+
+func TestAIReviewConnection(c *gin.Context) {
+	var request struct {
+		BaseUrl           string `json:"base_url"`
+		FullUrlEnabled    bool   `json:"full_url_enabled"`
+		ApiKey            string `json:"api_key"`
+		ModelName         string `json:"model_name"`
+		CustomRequestBody string `json:"custom_request_body"`
+		MaxOutputTokens   int    `json:"max_output_tokens"`
+		ForceJSONResponse *bool  `json:"force_json_response"`
+	}
+	if err := common.DecodeJson(c.Request.Body, &request); err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	forceJSON := risk_setting.AIReviewForceJSONResponse()
+	if request.ForceJSONResponse != nil {
+		forceJSON = *request.ForceJSONResponse
+	}
+	result, err := service.TestAIReviewConnection(request.BaseUrl, request.FullUrlEnabled, request.ApiKey, request.ModelName, request.CustomRequestBody, request.MaxOutputTokens, forceJSON)
+	if err != nil {
+		// 配置校验类错误没有可展示的请求/响应；带上 result 让前端在弹窗里显示失败原因。
+		result.Error = err.Error()
+	}
+	common.ApiSuccess(c, result)
 }
 
 func UpdatePasskeyDomains(c *gin.Context) {

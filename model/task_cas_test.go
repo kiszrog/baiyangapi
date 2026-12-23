@@ -41,6 +41,7 @@ func TestMain(m *testing.M) {
 
 	if err := db.AutoMigrate(
 		&Task{},
+		&Ticket{}, &TicketMessage{}, &ImageStudioDailyUsage{},
 		&User{},
 		&UserSession{},
 		&AuthFlow{},

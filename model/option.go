@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/performance_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
+	"github.com/QuantumNous/new-api/setting/risk_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"gorm.io/gorm"
 )
@@ -53,6 +54,13 @@ func InitOptionMap() {
 	common.OptionMap["LogConsumeEnabled"] = strconv.FormatBool(common.LogConsumeEnabled)
 	common.OptionMap["DisplayInCurrencyEnabled"] = strconv.FormatBool(common.DisplayInCurrencyEnabled)
 	common.OptionMap["DisplayTokenStatEnabled"] = strconv.FormatBool(common.DisplayTokenStatEnabled)
+	common.OptionMap["ImageStudioDailyLimit"] = strconv.Itoa(setting.ImageStudioDailyLimit)
+	common.OptionMap["CheckSensitiveOnPromptEnabled"] = strconv.FormatBool(setting.CheckSensitiveOnPromptEnabled)
+	common.OptionMap["StopOnSensitiveEnabled"] = strconv.FormatBool(setting.StopOnSensitiveEnabled)
+	common.OptionMap["SensitiveWords"] = setting.SensitiveWordsToString()
+	common.OptionMap["SensitiveWordExcludedGroups"] = setting.SensitiveWordExcludedGroupsToJSONString()
+	common.OptionMap["SensitiveWordAutoBanEnabled"] = strconv.FormatBool(setting.SensitiveWordAutoBanEnabled)
+	common.OptionMap[setting.SensitiveWordAutoBanThresholdOptionKey] = strconv.Itoa(setting.SensitiveWordAutoBanThreshold)
 	common.OptionMap["DrawingEnabled"] = strconv.FormatBool(common.DrawingEnabled)
 	common.OptionMap["TaskEnabled"] = strconv.FormatBool(common.TaskEnabled)
 	common.OptionMap["TaskPluginEnabled"] = strconv.FormatBool(constant.TaskPluginEnabled)
@@ -267,6 +275,21 @@ func validateOptionValue(key string, value string) error {
 			return common.ValidateResendConfiguration(settings["ResendApiKey"], settings["ResendFrom"])
 		}
 	}
+	if key == "ai_review_setting.api_key_configured" {
+		return common.NewMessage("AI review key configuration status is read-only")
+	}
+	if key == "ai_review_setting.custom_request_body" {
+		return risk_setting.ValidateAIReviewCustomRequestBody(value)
+	}
+	if key == "ImageStudioDailyLimit" {
+		return setting.ValidateImageStudioDailyLimit(value)
+	}
+	if key == "SensitiveWordExcludedGroups" {
+		return setting.ValidateSensitiveWordExcludedGroupsJSONString(value)
+	}
+	if key == setting.SensitiveWordAutoBanThresholdOptionKey {
+		return setting.ValidateSensitiveWordAutoBanThreshold(value)
+	}
 	if key == "ResendKeyConfigured" {
 		return common.NewMessage("Resend key configuration status is read-only")
 	}
@@ -461,6 +484,10 @@ func updateOptionMap(key string, value string) (err error) {
 			}
 		case "DisplayTokenStatEnabled":
 			common.DisplayTokenStatEnabled = boolValue
+		case "CheckSensitiveOnPromptEnabled":
+			setting.CheckSensitiveOnPromptEnabled = boolValue
+		case "SensitiveWordAutoBanEnabled":
+			setting.SensitiveWordAutoBanEnabled = boolValue
 		case "DrawingEnabled":
 			common.DrawingEnabled = boolValue
 		case "TaskEnabled":
@@ -701,6 +728,19 @@ func updateOptionMap(key string, value string) (err error) {
 		common.ChannelDisableThreshold, _ = strconv.ParseFloat(value, 64)
 	case "QuotaPerUnit":
 		common.QuotaPerUnit, _ = strconv.ParseFloat(value, 64)
+	case "SensitiveWords":
+		setting.SensitiveWordsFromString(value)
+	case "SensitiveWordExcludedGroups":
+		err = setting.UpdateSensitiveWordExcludedGroupsByJSONString(value)
+	case setting.SensitiveWordAutoBanThresholdOptionKey:
+		parsed, parseErr := strconv.Atoi(value)
+		if parseErr != nil {
+			err = parseErr
+		} else {
+			setting.SensitiveWordAutoBanThreshold = setting.NormalizeSensitiveWordAutoBanThreshold(parsed)
+		}
+	case "ImageStudioDailyLimit":
+		setting.ImageStudioDailyLimit, _ = strconv.Atoi(value)
 	case "AutomaticDisableKeywords":
 		operation_setting.AutomaticDisableKeywordsFromString(value)
 	case "AutomaticDisableStatusCodes":
@@ -731,6 +771,10 @@ func handleConfigUpdate(key, value string) bool {
 
 	configName := parts[0]
 	configKey := parts[1]
+	if configName == "ai_review_setting" {
+		risk_setting.ApplyAIReviewConfigUpdate(configKey, value)
+		return true
+	}
 
 	// 获取配置对象
 	cfg := config.GlobalConfig.Get(configName)

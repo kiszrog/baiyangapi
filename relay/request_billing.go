@@ -2,7 +2,11 @@ package relay
 
 import (
 	"errors"
+	"fmt"
+	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting"
 	"net/http"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -21,8 +25,13 @@ import (
 // provide the current request body through BodyStorage or BillingRequestInput;
 // channel retries retain the resulting billing session and pricing snapshot.
 func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	sensitiveCheckGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+	if autoGroup := common.GetContextKeyString(c, constant.ContextKeyAutoGroup); autoGroup != "" {
+		sensitiveCheckGroup = autoGroup
+	}
+	needSensitiveCheck := setting.ShouldCheckPromptSensitiveForGroup(sensitiveCheckGroup)
 	meta := &types.TokenCountMeta{TokenType: types.TokenTypeTokenizer}
-	if info.Request != nil && constant.CountToken {
+	if info.Request != nil && (constant.CountToken || needSensitiveCheck) {
 		meta = info.Request.GetTokenCountMeta()
 	} else {
 		// Avoid building CombineText when only the pricing quantities are needed.
@@ -37,6 +46,36 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 			meta = request.GetTokenCountMeta()
 		}
 	}
+
+	if needSensitiveCheck && meta != nil {
+		contains, words := service.CheckSensitiveText(meta.CombineText)
+		if contains {
+			service.RequestPolicy(c).AddEvent(service.PolicyEvent{ErrorCode: string(types.ErrorCodeSensitiveWordsDetected), ErrorSource: "local", Decision: service.PolicyDecision{Action: "stop", Reason: "local_rejection", Source: "global"}, Health: "unchanged"})
+			requestContent, matches := service.BuildSensitiveWordExcerpt(meta.CombineText, words, service.SensitiveWordExcerptLimit)
+			matchedWordsJSON, _ := common.Marshal(words)
+			matchLocations, _ := common.Marshal(matches)
+			violation := &model.SensitiveWordViolation{
+				GroupName:      sensitiveCheckGroup,
+				RequestContent: requestContent,
+				MatchedWords:   string(matchedWordsJSON),
+				MatchLocations: string(matchLocations),
+			}
+			autoBanned := service.RecordSensitiveWordHit(c, info, violation)
+			logger.LogWarn(c, fmt.Sprintf("user sensitive words detected: %s (count=%d)", strings.Join(words, ", "), violation.TriggerCount))
+			message := "检测到敏感词，请求已停止。请切换对话。"
+			// 命中词直接回显给用户，便于其自行修改提示词；仅当匹配器未给出具体词时
+			// 才退回不带词的通告。
+			if matchedWords := strings.Join(words, "、"); matchedWords != "" {
+				message = fmt.Sprintf("检测到敏感词[%s]，请求已停止。请切换对话。", matchedWords)
+			}
+			if autoBanned {
+				message = common.TranslateMessage(c, i18n.MsgSensitiveWordAutoBanned)
+			}
+			return types.NewErrorWithStatusCode(errors.New(message), types.ErrorCodeSensitiveWordsDetected, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+		}
+	}
+
+	service.PrepareSampledAIReview(c, info, sensitiveCheckGroup)
 
 	tokens, err := service.EstimateRequestToken(c, meta, info)
 	if err != nil {

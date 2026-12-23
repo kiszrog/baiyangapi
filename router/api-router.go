@@ -25,6 +25,47 @@ func SetApiRouter(router *gin.Engine) {
 	{
 		apiRouter.GET("/setup", controller.GetSetup)
 		apiRouter.POST("/setup", anonymousRequestBodyLimit, controller.PostSetup)
+		ticketRoute := apiRouter.Group("/ticket")
+		ticketRoute.Use(middleware.UserAuth())
+		{
+			ticketRoute.GET("/self", controller.GetSelfTickets)
+			ticketRoute.GET("/self/unread", controller.GetSelfTicketUnread)
+			ticketRoute.GET("/self/:id", controller.GetSelfTicket)
+			ticketRoute.POST("/", middleware.TicketWriteEnabled(), middleware.UserCriticalRateLimit("ticket"), controller.CreateTicket)
+			ticketRoute.POST("/self/:id/reply", middleware.TicketWriteEnabled(), middleware.UserCriticalRateLimit("ticket"), controller.ReplySelfTicket)
+			ticketRoute.POST("/self/:id/close", controller.CloseSelfTicket)
+		}
+		ticketAdminRoute := apiRouter.Group("/ticket/admin")
+		ticketAdminRoute.Use(middleware.AdminAuth())
+		{
+			ticketAdminRoute.GET("", controller.GetAllTickets)
+			ticketAdminRoute.GET("/stats", controller.GetTicketStats)
+			ticketAdminRoute.GET("/:id", controller.GetTicketDetail)
+			ticketAdminRoute.POST("/:id/reply", controller.ReplyTicket)
+			ticketAdminRoute.PUT("/:id/status", controller.UpdateTicketStatus)
+			ticketAdminRoute.DELETE("/:id", controller.DeleteTicket)
+		}
+		sensitiveRoute := apiRouter.Group("/sensitive-word-violations")
+		sensitiveRoute.Use(middleware.AdminAuth())
+		{
+			sensitiveRoute.GET("", controller.GetSensitiveWordViolations)
+			sensitiveRoute.GET("/users", controller.GetSensitiveWordViolationUsers)
+			sensitiveRoute.POST("/delete", controller.DeleteSensitiveWordViolations)
+			sensitiveRoute.POST("/ban", controller.BanSensitiveWordViolationUser)
+			sensitiveRoute.POST("/reset-count", controller.ResetSensitiveWordViolationCount)
+			sensitiveRoute.POST("/clear-user", controller.ClearSensitiveWordViolationUser)
+		}
+
+		aiReviewRoute := apiRouter.Group("/ai-review")
+		aiReviewRoute.Use(middleware.AdminAuth())
+		{
+			aiReviewRoute.GET("", controller.GetAIReviewRecords)
+			aiReviewRoute.GET("/stats", controller.GetAIReviewRecordStats)
+			aiReviewRoute.POST("/handle", controller.HandleAIReviewRecord)
+			aiReviewRoute.POST("/delete", controller.DeleteAIReviewRecords)
+		}
+
+		apiRouter.GET("/image-studio/usage", middleware.UserAuth(), controller.GetImageStudioUsage)
 		apiRouter.GET("/status", controller.GetStatus)
 		apiRouter.GET("/channel-health", controller.GetChannelHealth)
 		apiRouter.GET("/channel-health/config", middleware.RootAuth(), controller.GetChannelHealthConfig)
@@ -215,6 +256,7 @@ func SetApiRouter(router *gin.Engine) {
 		optionRoute := apiRouter.Group("/option")
 		optionRoute.Use(middleware.RootAuth())
 		{
+			optionRoute.POST("/ai_review/test", controller.TestAIReviewConnection)
 			optionRoute.GET("/", controller.GetOptions)
 			optionRoute.GET("/request_policy", controller.GetRequestPolicy)
 			optionRoute.PATCH("/request_policy", controller.UpdateRequestPolicy)

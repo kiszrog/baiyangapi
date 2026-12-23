@@ -51,6 +51,7 @@ func TestMain(m *testing.M) {
 
 	if err := db.AutoMigrate(
 		&model.Task{},
+		&model.Ticket{}, &model.TicketMessage{}, &model.SensitiveWordViolation{}, &model.AIReviewRecord{},
 		&model.User{},
 		&model.Token{},
 		&model.Log{},

@@ -88,6 +88,7 @@ export function SidebarModulesSection({
     Record<string, { title: string; description: string }>
   > = {
     chat: {
+      imageStudio: { title: t('Image Studio'), description: t('Image Studio') },
       playground: {
         title: t('Playground'),
         description: t('Experiment with prompts and models in real time.'),
@@ -124,6 +125,7 @@ export function SidebarModulesSection({
       },
     },
     personal: {
+      ticket: { title: t('Ticket Feedback'), description: t('Ticket Feedback') },
       topup: {
         title: t('Wallet'),
         description: t('Top up balance and view billing history.'),
@@ -146,6 +148,8 @@ export function SidebarModulesSection({
         title: t('Models'),
         description: t('Manage catalog visibility and pricing.'),
       },
+      ticket: { title: t('Ticket Management'), description: t('Ticket Management') },
+      sensitiveWordViolations: { title: t('Risk Control Center'), description: t('Risk Control Center') },
       redemption: {
         title: t('Redeem codes'),
         description: t('Create and review invite or credit codes.'),

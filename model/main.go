@@ -341,6 +341,7 @@ func migrateDB() error {
 	}
 
 	err := DB.AutoMigrate(
+		&Ticket{}, &TicketMessage{}, &ImageStudioDailyUsage{}, &AIReviewRecord{}, &SensitiveWordViolation{},
 		&Channel{},
 		&Token{},
 		&User{},

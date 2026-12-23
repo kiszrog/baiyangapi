@@ -39,6 +39,7 @@ type SidebarModulesUserConfig = SidebarModulesAdminConfig | null
 const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
   chat: {
     enabled: true,
+    imageStudio: true,
     playground: true,
     chat: true,
   },
@@ -53,12 +54,15 @@ const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
   },
   personal: {
     enabled: true,
+    ticket: true,
     topup: true,
     personal: true,
     security: true,
   },
   admin: {
     enabled: true,
+    sensitiveWordViolations: true,
+    ticket: true,
     channel: true,
     models: true,
     redemption: true,
@@ -97,6 +101,10 @@ const mergeWithDefaultSidebarModules = (
  * Mapping from URL to configuration keys
  */
 const URL_TO_CONFIG_MAP: Record<string, { section: string; module: string }> = {
+  '/image-studio': { section: 'chat', module: 'imageStudio' },
+  '/ticket-management': { section: 'admin', module: 'ticket' },
+  '/tickets': { section: 'personal', module: 'ticket' },
+  '/sensitive-word-violations': { section: 'admin', module: 'sensitiveWordViolations' },
   '/playground': { section: 'chat', module: 'playground' },
   '/dashboard': { section: 'console', module: 'detail' },
   '/dashboard/overview': { section: 'console', module: 'detail' },
@@ -332,4 +340,13 @@ export function useIsSidebarModuleVisible(url: string): boolean {
       : parseUserSidebarConfig(auth?.user?.sidebar_modules)
 
   return isModuleEnabled(url, adminConfig, userConfig)
+}
+
+export function useIsAdminSidebarModuleVisible(url: string): boolean {
+  const { status } = useStatus()
+
+  const adminConfig = parseSidebarConfig(
+    status?.SidebarModulesAdmin as string | null | undefined
+  )
+  return isModuleEnabled(url, adminConfig, null)
 }

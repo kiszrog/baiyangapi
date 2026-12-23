@@ -58,6 +58,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
         id: 'chat',
         title: t('Chat'),
         items: [
+          {title: t('Image Studio'), url: '/image-studio', icon: FlaskConical},
           {
             title: t('Playground'),
             url: '/playground',
@@ -112,6 +113,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
         id: 'personal',
         title: t('Personal'),
         items: [
+          {title: t('Ticket Feedback'), url: '/tickets', icon: Ticket},
           {
             title: t('Wallet'),
             url: '/wallet',
@@ -133,6 +135,8 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
         id: 'admin',
         title: t('Admin'),
         items: [
+          {title: t('Risk Control Center'), url: '/sensitive-word-violations', requiredRole: ROLE.ADMIN, icon: ShieldCheck},
+          {title: t('Ticket Management'), url: '/ticket-management', requiredRole: ROLE.ADMIN, icon: Ticket},
           {
             title: t('Channels'),
             url: '/channels',

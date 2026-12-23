@@ -56,6 +56,7 @@ export const HEADER_NAV_DEFAULT: HeaderNavModulesConfig = {
 export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
   chat: {
     enabled: true,
+    imageStudio: true,
     playground: true,
     chat: true,
   },
@@ -70,12 +71,15 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
   },
   personal: {
     enabled: true,
+    ticket: true,
     topup: true,
     personal: true,
     security: true,
   },
   admin: {
     enabled: true,
+    sensitiveWordViolations: true,
+    ticket: true,
     channel: true,
     models: true,
     redemption: true,

@@ -108,6 +108,8 @@ const CONTENT_SECTIONS = [
     build: (settings: ContentSettings) => (
       <DrawingSettingsSection
         defaultValues={{
+          DrawingModels: settings.DrawingModels,
+          ImageStudioDailyLimit: settings.ImageStudioDailyLimit,
           DrawingEnabled: settings.DrawingEnabled,
           MjNotifyEnabled: settings.MjNotifyEnabled,
           MjAccountFilterEnabled: settings.MjAccountFilterEnabled,
