@@ -68,6 +68,41 @@ export function ImagePromptForm(props: ImagePromptFormProps) {
         <CardTitle className='text-base'>{t('Generate an image')}</CardTitle>
       </CardHeader>
       <CardContent className='space-y-4'>
+        <div className='space-y-2'>
+          <div className='flex items-center justify-between gap-4'>
+            <Label htmlFor='image-studio-prompt'>{t('Prompt')}</Label>
+            <span
+              className={cn(
+                'text-muted-foreground text-xs tabular-nums',
+                isPromptAtLimit && 'text-destructive'
+              )}
+            >
+              {t('Characters: {{used}} / {{max}}', {
+                used: props.prompt.length,
+                max: PROMPT_MAX_LENGTH,
+              })}
+            </span>
+          </div>
+          <Textarea
+            id='image-studio-prompt'
+            value={props.prompt}
+            onChange={(event) => props.onPromptChange(event.target.value)}
+            onKeyDown={(event) => {
+              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                event.preventDefault()
+                if (props.canGenerate) {
+                  props.onGenerate()
+                }
+              }
+            }}
+            placeholder={t('Describe the image you want to generate')}
+            rows={5}
+            maxLength={PROMPT_MAX_LENGTH}
+            className='min-h-24 resize-y'
+            disabled={props.isGenerating}
+          />
+        </div>
+
           <div className='space-y-2'>
             <Label htmlFor='image-studio-key'>{t('API Key')}</Label>
             <ImageKeySelect
@@ -117,41 +152,6 @@ export function ImagePromptForm(props: ImagePromptFormProps) {
             <output aria-live='polite' className='tabular-nums'>{props.quantity}</output>
             <Button type='button' variant='ghost' aria-label={t('Increase quantity')} disabled={props.isGenerating || props.quantity >= 10} onClick={() => props.onQuantityChange(props.quantity + 1)}>+</Button>
           </div>
-        </div>
-
-        <div className='space-y-2'>
-          <div className='flex items-center justify-between gap-4'>
-            <Label htmlFor='image-studio-prompt'>{t('Prompt')}</Label>
-            <span
-              className={cn(
-                'text-muted-foreground text-xs tabular-nums',
-                isPromptAtLimit && 'text-destructive'
-              )}
-            >
-              {t('Characters: {{used}} / {{max}}', {
-                used: props.prompt.length,
-                max: PROMPT_MAX_LENGTH,
-              })}
-            </span>
-          </div>
-          <Textarea
-            id='image-studio-prompt'
-            value={props.prompt}
-            onChange={(event) => props.onPromptChange(event.target.value)}
-            onKeyDown={(event) => {
-              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-                event.preventDefault()
-                if (props.canGenerate) {
-                  props.onGenerate()
-                }
-              }
-            }}
-            placeholder={t('Describe the image you want to generate')}
-            rows={5}
-            maxLength={PROMPT_MAX_LENGTH}
-            className='min-h-24 resize-y'
-            disabled={props.isGenerating}
-          />
         </div>
       </CardContent>
       <CardFooter className='gap-2'>
