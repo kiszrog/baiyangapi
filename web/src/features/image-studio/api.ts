@@ -75,7 +75,7 @@ export type GenerateImagesParams = ImageGenerationInput & {
    * API root of the user's own endpoint. Empty (the default) means this site's
    * image-studio relay, which bills the key to the account.
    */
-  baseUrl?: string
+  quantity?: number
 }
 
 /**
@@ -145,9 +145,7 @@ async function generateViaImagesEndpoint(
   signal?: AbortSignal
 ): Promise<GeneratedImage[]> {
   const body = buildImageRequestBody(params, getModelCapabilities(params.model))
-  const path = params.baseUrl
-    ? `${params.baseUrl}/${CUSTOM_ENDPOINT_PATHS.GENERATIONS}`
-    : IMAGE_STUDIO_API.GENERATIONS
+  const path = IMAGE_STUDIO_API.GENERATIONS
   const response = await relayClient.post<ImageEndpointResponse>(path, body, {
     headers: { Authorization: `Bearer ${params.apiKey}` },
     signal,
@@ -164,9 +162,7 @@ async function generateViaChatEndpoint(
     messages: [{ role: 'user', content: params.prompt }],
     stream: false,
   }
-  const path = params.baseUrl
-    ? `${params.baseUrl}/${CUSTOM_ENDPOINT_PATHS.CHAT_COMPLETIONS}`
-    : IMAGE_STUDIO_API.CHAT_COMPLETIONS
+  const path = IMAGE_STUDIO_API.CHAT_COMPLETIONS
   const response = await relayClient.post<ChatCompletionResponse>(path, body, {
     headers: { Authorization: `Bearer ${params.apiKey}` },
     signal,

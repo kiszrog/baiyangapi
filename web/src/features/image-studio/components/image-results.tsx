@@ -155,11 +155,12 @@ export function ImageResults(props: ImageResultsProps) {
     )
   }
 
-  const image = result.images[0]
+
 
   return (
-    <div className='h-full space-y-4'>
-      <Card size='sm' className='gap-3 overflow-hidden lg:h-full'>
+    <div className='h-full space-y-4 overflow-y-auto'>
+      {result.images.map((image, index) => (
+      <Card key={index} size='sm' className='gap-3 overflow-hidden lg:h-full'>
         <button
           type='button'
           className='bg-muted/40 block min-h-0 w-full flex-1 cursor-zoom-in'
@@ -192,6 +193,7 @@ export function ImageResults(props: ImageResultsProps) {
           />
         </CardFooter>
       </Card>
+      ))}
 
       <Dialog
         open={previewImage !== null}

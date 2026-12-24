@@ -32,19 +32,14 @@ import { GalleryView } from './components/gallery-view'
 import { ImagePromptForm } from './components/image-prompt-form'
 import { ImageResults } from './components/image-results'
 import {
-  IMAGE_KEY_SOURCES,
   STUDIO_VIEWS,
   STORAGE_KEYS,
   type StudioView,
 } from './constants'
-import { useCustomEndpoint } from './hooks/use-custom-endpoint'
-import { useCustomModels } from './hooks/use-custom-models'
 import { useGallery } from './hooks/use-gallery'
 import { useImageGeneration } from './hooks/use-image-generation'
 import { useImageApiKey } from './hooks/use-image-key'
 import { useImageModels } from './hooks/use-image-models'
-import { useImageStudioUsage } from './hooks/use-image-studio-usage'
-import { resolveApiBaseUrl } from './lib/custom-endpoint'
 import { normalizeConfigForModel } from './lib/model-capabilities'
 import { loadConfig, saveConfig } from './lib/storage'
 import type { GenerationResult, ImageStudioConfig } from './types'
@@ -76,32 +71,12 @@ export function ImageStudio() {
   })
   const [prompt, setPrompt] = useState('')
   const [submittedPrompt, setSubmittedPrompt] = useState('')
-  const isCustomSource = config.keySource === IMAGE_KEY_SOURCES.CUSTOM
-  const { customEndpoint, updateCustomEndpoint } = useCustomEndpoint()
-  // Only the active source is queried: a site key is not resolved — and a
-  // model list is not fetched — while the user's own endpoint is in use.
-  const systemKey = useImageApiKey(!isCustomSource)
-  const systemModels = useImageModels(
-    systemKey.selectedKey?.group ?? '',
-    config.showAllModels,
-    !isCustomSource
-  )
-  const customModels = useCustomModels({
-    enabled: isCustomSource,
-    baseUrl: customEndpoint.baseUrl,
-    apiKey: customEndpoint.apiKey,
-  })
-  const usage = useImageStudioUsage()
-  const generation = useImageGeneration(() => {
-    void usage.refetch()
-  })
+  const [quantity, setQuantity] = useState(1)
+  const systemKey = useImageApiKey()
+  const { models } = useImageModels(systemKey.selectedKey?.group ?? '', true)
+  const apiKey = systemKey.apiKey
+  const generation = useImageGeneration()
   const gallery = useGallery()
-
-  const models = isCustomSource ? customModels.models : systemModels.models
-  const customBaseUrl = resolveApiBaseUrl(customEndpoint.baseUrl)
-  const apiKey = isCustomSource
-    ? customEndpoint.apiKey.trim()
-    : systemKey.apiKey
 
   const updateView = useCallback((next: string) => {
     const resolved =
@@ -158,12 +133,6 @@ export function ImageStudio() {
     Boolean(apiKey) &&
     Boolean(config.model) &&
     prompt.trim().length > 0 &&
-    // A custom endpoint is paid for elsewhere, so this site's daily limit does
-    // not apply to it.
-    (isCustomSource ||
-      usage.data === undefined ||
-      usage.data.unlimited ||
-      usage.data.remaining > 0) &&
     !generation.isGenerating
 
   const handleGenerate = useCallback(() => {
@@ -173,7 +142,7 @@ export function ImageStudio() {
     setSubmittedPrompt(prompt.trim())
     generation.generate({
       apiKey,
-      baseUrl: isCustomSource ? customBaseUrl : undefined,
+      quantity,
       model: config.model,
       prompt: prompt.trim(),
       ratio: config.ratio,
@@ -186,9 +155,8 @@ export function ImageStudio() {
     apiKey,
     canGenerate,
     config,
-    customBaseUrl,
+    quantity,
     generation,
-    isCustomSource,
     prompt,
   ])
 
@@ -199,7 +167,7 @@ export function ImageStudio() {
     </span>
   )
 
-  if (!isCustomSource && systemKey.isLoading) {
+  if (systemKey.isLoading) {
     return (
       <SectionPageLayout>
         <SectionPageLayout.Title>{title}</SectionPageLayout.Title>
@@ -210,7 +178,7 @@ export function ImageStudio() {
     )
   }
 
-  if (!isCustomSource && systemKey.error) {
+  if (systemKey.error) {
     return (
       <SectionPageLayout>
         <SectionPageLayout.Title>{title}</SectionPageLayout.Title>
@@ -243,7 +211,7 @@ export function ImageStudio() {
           </div>
 
           <TabsContent value={STUDIO_VIEWS.WORKBENCH}>
-            {!isCustomSource && systemKey.keys.length === 0 ? (
+            {systemKey.keys.length === 0 ? (
               <EmptyState
                 icon={KeyRound}
                 title={t('No enabled API key')}
@@ -254,14 +222,6 @@ export function ImageStudio() {
                   <div className='flex flex-wrap items-center justify-center gap-2'>
                     <Button nativeButton={false} render={<Link to='/keys' />}>
                       {t('Go to API Keys')}
-                    </Button>
-                    <Button
-                      variant='outline'
-                      onClick={() =>
-                        updateConfig({ keySource: IMAGE_KEY_SOURCES.CUSTOM })
-                      }
-                    >
-                      {t('Use a custom key')}
                     </Button>
                   </div>
                 }
@@ -277,20 +237,8 @@ export function ImageStudio() {
                   selectedKey={systemKey.selectedKey}
                   onSelectKey={systemKey.selectKey}
                   models={models}
-                  isAdminConfigured={systemModels.isAdminConfigured}
-                  keySource={config.keySource}
-                  onKeySourceChange={(source) =>
-                    // Each source serves its own models, so the selection is
-                    // dropped and re-picked from the list that loads next.
-                    updateConfig({ keySource: source, model: '' })
-                  }
-                  customEndpoint={customEndpoint}
-                  onCustomEndpointChange={updateCustomEndpoint}
-                  onRefreshModels={() => {
-                    void customModels.refetch()
-                  }}
-                  isRefreshingModels={customModels.isFetching}
-                  modelsError={customModels.error?.message ?? null}
+                  quantity={quantity}
+                  onQuantityChange={setQuantity}
                   config={config}
                   onConfigChange={updateConfig}
                   prompt={prompt}
@@ -299,8 +247,6 @@ export function ImageStudio() {
                   canGenerate={canGenerate}
                   onGenerate={handleGenerate}
                   onCancel={generation.cancel}
-                  usage={usage.data}
-                  isUsageLoading={usage.isLoading}
                 />
                 <div className='relative min-w-0'>
                   <div className='lg:absolute lg:inset-0'>

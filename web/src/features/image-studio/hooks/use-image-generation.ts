@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { toast } from 'sonner'
 import { useMutation } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -45,7 +46,20 @@ export function useImageGeneration(onSettled?: () => void) {
     mutationFn: async (params) => {
       const controller = new AbortController()
       abortRef.current = controller
-      const images = await generateImages(params, controller.signal)
+      const images: GenerationResult['images'] = []
+      const count = Math.min(10, Math.max(1, Math.trunc(params.quantity ?? 1)))
+      for (let i = 0; i < count; i++) {
+        if (controller.signal.aborted) break
+        try {
+          const batch = await generateImages(params, controller.signal)
+          images.push(...batch)
+          if (!batch.length) break
+        } catch (error) {
+          if (!images.length) throw error
+          if (!controller.signal.aborted && error instanceof Error) toast.error(error.message)
+          break
+        }
+      }
       return {
         result: {
           prompt: params.prompt,
