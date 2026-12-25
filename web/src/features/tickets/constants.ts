@@ -66,10 +66,12 @@ export const TICKET_STATUSES: Record<
     value: TICKET_STATUS.PENDING,
   },
   [TICKET_STATUS.REPLIED]: {
-    labelKey: 'Replied',
+    labelKey: '待用户回复',
     variant: 'success',
     value: TICKET_STATUS.REPLIED,
   },
+  [TICKET_STATUS.WORKING]: {labelKey:'处理中',variant:'warning',value:4},
+  [TICKET_STATUS.RESOLVED]: {labelKey:'已解决',variant:'success',value:5},
   [TICKET_STATUS.CLOSED]: {
     labelKey: 'Closed',
     variant: 'neutral',

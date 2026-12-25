@@ -226,12 +226,13 @@ func ReplyTicket(c *gin.Context) {
 	}
 	var req struct {
 		Content string `json:"content"`
+		Resolve bool   `json:"resolve"`
 	}
 	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	if err := service.ReplyTicketAsAdmin(c.GetInt("id"), c.GetString("username"), ticketId, req.Content, time.Now().Unix()); err != nil {
+	if err := service.ReplyTicketAsAdmin(c.GetInt("id"), c.GetString("username"), ticketId, req.Content, time.Now().Unix(), req.Resolve); err != nil {
 		apiTicketError(c, err)
 		return
 	}

@@ -9,6 +9,7 @@ the Free Software Foundation, either version 3 of the License, or
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
+import { formatQuota } from '@/lib/format'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -66,6 +67,7 @@ type AdminTicketDetailSheetProps = {
 export function AdminTicketDetailSheet(props: AdminTicketDetailSheetProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const [resolve,setResolve]=useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   const detailQuery = useQuery({
@@ -84,7 +86,7 @@ export function AdminTicketDetailSheet(props: AdminTicketDetailSheetProps) {
 
   const replyMutation = useMutation({
     mutationFn: (content: string) =>
-      replyAdminTicket(props.ticketId as number, content),
+      replyAdminTicket(props.ticketId as number, content, resolve),
     onSuccess: () => {
       refreshAfterChange()
     },
@@ -167,6 +169,9 @@ export function AdminTicketDetailSheet(props: AdminTicketDetailSheetProps) {
               t('Ticket Details')
             )}
           </SheetDescription>
+          {detail?.requester && <details><summary>用户详情 · 余额 {detail.requester.balance == null ? '—' : formatQuota(detail.requester.balance)}</summary>
+            <p>今日 Token 用量：{detail.requester.tokens ?? '—'}</p><p>今日消费：{detail.requester.cost == null ? '—' : formatQuota(detail.requester.cost)}</p>
+            <p>近 14 天充值：{detail.requester.recharge == null ? '—' : formatQuota(detail.requester.recharge)}</p></details>}
         </SheetHeader>
         <div className='flex min-h-0 flex-1 flex-col'>
           <div className='flex min-h-0 flex-1 flex-col px-4 py-4 sm:px-6 sm:py-5'>
@@ -174,9 +179,11 @@ export function AdminTicketDetailSheet(props: AdminTicketDetailSheetProps) {
           </div>
           {detail ? (
             <div className='border-t px-4 py-4 sm:px-6 sm:py-5'>
+              {!closed && <div className='flex items-center gap-3'><Button disabled={statusMutation.isPending || detail.status === 4} onClick={() => statusMutation.mutate(4)}>接单处理</Button>
+                <label><input type='checkbox' checked={resolve} onChange={e=>setResolve(e.target.checked)} /> 回复并解决</label></div>}
               <TicketComposer
                 label={t('Add a note…')}
-                submitLabel={t('Submit Reply')}
+                submitLabel={resolve ? '回复并解决' : '回复并等待用户'}
                 disabled={!detail.canReply || replyMutation.isPending}
                 disabledReason={disabledReason}
                 submitting={replyMutation.isPending}

@@ -24,8 +24,8 @@ func insertTicketServiceUser(t *testing.T, id int, username string) {
 	user := model.User{
 		Id:       id,
 		Username: username,
-		Password: "unused-password-hash",
-		AffCode:  strings.ToLower(username) + "-aff",
+		Quota:    100000000, Password: "unused-password-hash",
+		AffCode: strings.ToLower(username) + "-aff",
 	}
 	require.NoError(t, model.DB.Create(&user).Error)
 }
@@ -187,7 +187,7 @@ func TestSelfTicketOwnershipEnforcedAsNotFound(t *testing.T) {
 	require.NoError(t, ReplySelfTicket(1, "alice", detail.Id, "still there", now+4))
 	stored, err := model.GetTicketById(detail.Id)
 	require.NoError(t, err)
-	assert.Equal(t, model.TicketStatusPending, stored.Status)
+	assert.Equal(t, model.TicketStatusWorking, stored.Status)
 }
 
 func TestReplySelfTicketValidatesContent(t *testing.T) {

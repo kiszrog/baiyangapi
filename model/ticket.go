@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"github.com/QuantumNous/new-api/common"
 	"strconv"
 
 	"gorm.io/gorm"
@@ -10,9 +11,11 @@ import (
 // 工单状态。取值沿用「1 启用 / 2 停用」式的非零约定，避免 Go 零值与业务状态混淆；
 // 升序即「待处理 → 已回复 → 已关闭」，可直接用于排序。
 const (
-	TicketStatusPending = 1 // 待处理：用户已提交或已追问，等待管理员响应
-	TicketStatusReplied = 2 // 已回复：管理员已回复，等待用户确认或追问
-	TicketStatusClosed  = 3 // 已关闭：不再接受新消息
+	TicketStatusWorking  = 4
+	TicketStatusResolved = 5
+	TicketStatusPending  = 1 // 待处理：用户已提交或已追问，等待管理员响应
+	TicketStatusReplied  = 2 // 已回复：管理员已回复，等待用户确认或追问
+	TicketStatusClosed   = 3 // 已关闭：不再接受新消息
 )
 
 // 工单分类，固定 5 种，不支持自定义。
@@ -225,6 +228,9 @@ func CreateTicket(ticket *Ticket, firstMessage *TicketMessage, maxOpenPerUser in
 			return err
 		}
 
+		if float64(user.Quota) < 20*common.QuotaPerUnit {
+			return errors.New("新建工单需要钱包余额至少 $20")
+		}
 		var openCount int64
 		if err := tx.Model(&Ticket{}).
 			Where("user_id = ? AND status <> ?", ticket.UserId, TicketStatusClosed).
@@ -270,7 +276,7 @@ func CreateTicket(ticket *Ticket, firstMessage *TicketMessage, maxOpenPerUser in
 // 用户追问 → Pending 并把 UserReadTime 推进到当前时间（顺带清掉残留未读）。
 // UPDATE 的 WHERE 再带一次 status <> closed，用 RowsAffected 兜住「读到未关闭、
 // 写时已被并发关闭」的竞态，整体回滚保证消息不落库。
-func AppendTicketMessage(ticketId int, ownerId int, senderId int, senderName string, authorRole int, content string, maxMessages int, now int64) error {
+func AppendTicketMessage(ticketId int, ownerId int, senderId int, senderName string, authorRole int, content string, maxMessages int, now int64, resolve ...bool) error {
 	if ticketId <= 0 {
 		return ErrTicketNotFound
 	}
@@ -312,9 +318,12 @@ func AppendTicketMessage(ticketId int, ownerId int, senderId int, senderName str
 		}
 		if authorRole == TicketAuthorRoleAdmin {
 			updates["status"] = TicketStatusReplied
+			if len(resolve) > 0 && resolve[0] {
+				updates["status"] = TicketStatusResolved
+			}
 			updates["last_admin_reply_time"] = now
 		} else {
-			updates["status"] = TicketStatusPending
+			updates["status"] = TicketStatusWorking
 			updates["user_read_time"] = now
 		}
 
@@ -377,6 +386,16 @@ func CloseSelfTicket(ticketId int, userId int, now int64) error {
 func AdminUpdateTicketStatus(ticketId int, targetStatus int, now int64) error {
 	if ticketId <= 0 {
 		return ErrTicketNotFound
+	}
+	if targetStatus == TicketStatusWorking || targetStatus == TicketStatusResolved {
+		r := DB.Model(&Ticket{}).Where("id = ? AND status <> ?", ticketId, TicketStatusClosed).Update("status", targetStatus)
+		if r.Error != nil {
+			return r.Error
+		}
+		if r.RowsAffected == 0 {
+			return ErrTicketStatusInvalid
+		}
+		return nil
 	}
 	if targetStatus != TicketStatusClosed && targetStatus != TicketStatusPending {
 		return ErrTicketStatusInvalid

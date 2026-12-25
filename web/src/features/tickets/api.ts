@@ -145,11 +145,11 @@ export async function getAdminTicketDetail(id: number): Promise<TicketDetail> {
 
 export async function replyAdminTicket(
   id: number,
-  content: string
+  content: string, resolve = false
 ): Promise<void> {
   const response = await api.post<TicketApiResponse<null>>(
     `/api/ticket/admin/${id}/reply`,
-    { content },
+    { content, resolve },
     { skipErrorHandler: true }
   )
   requireData(response.data, 'Failed to submit reply')

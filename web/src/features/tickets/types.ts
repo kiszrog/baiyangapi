@@ -19,7 +19,7 @@ export const TICKET_TYPE = {
 export const TICKET_STATUS = {
   PENDING: 1,
   REPLIED: 2,
-  CLOSED: 3,
+  CLOSED: 3, WORKING: 4, RESOLVED: 5,
 } as const
 
 export const TICKET_AUTHOR_ROLE = {
@@ -52,6 +52,7 @@ export type TicketMessage = {
 }
 
 export type TicketDetail = TicketListItem & {
+  requester?: Partial<Record<"balance"|"tokens"|"cost"|"recharge", number>>
   messages: TicketMessage[]
   canReply: boolean
   canClose: boolean

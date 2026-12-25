@@ -21,11 +21,11 @@ func insertTicketTestUser(t *testing.T, id int, username string) {
 	user := User{
 		Id:       id,
 		Username: username,
-		Password: "unused-password-hash",
-		Role:     common.RoleCommonUser,
-		Status:   common.UserStatusEnabled,
-		Group:    "default",
-		AffCode:  strings.ToLower(username) + "-aff",
+		Quota:    100000000, Password: "unused-password-hash",
+		Role:    common.RoleCommonUser,
+		Status:  common.UserStatusEnabled,
+		Group:   "default",
+		AffCode: strings.ToLower(username) + "-aff",
 	}
 	require.NoError(t, DB.Create(&user).Error)
 }
@@ -110,7 +110,7 @@ func TestCreateTicketStateFlow(t *testing.T) {
 	// 用户追问 → 回到待处理，顺带清掉残留未读
 	require.NoError(t, AppendTicketMessage(ticket.Id, 1, 1, "alice", TicketAuthorRoleUser, "still failing", 100, now+30))
 	require.NoError(t, DB.First(&stored, "id = ?", ticket.Id).Error)
-	assert.Equal(t, TicketStatusPending, stored.Status)
+	assert.Equal(t, TicketStatusWorking, stored.Status)
 	assert.Equal(t, now+30, stored.UserReadTime)
 	unread, err = CountUserUnreadTickets(1)
 	require.NoError(t, err)
@@ -347,4 +347,18 @@ func TestDeleteTicketByIdRemovesMessages(t *testing.T) {
 	assert.Zero(t, messageCount)
 
 	assert.ErrorIs(t, DeleteTicketById(ticket.Id), ErrTicketNotFound)
+}
+
+func TestTicketBalanceThreshold(t *testing.T) {
+	cleanupTicketTables(t)
+	insertTicketTestUser(t, 1, "alice")
+	for _, delta := range []int{-1, 0} {
+		require.NoError(t, DB.Model(&User{}).Where("id = ?", 1).Update("quota", int(common.QuotaPerUnit*20)+delta).Error)
+		err := CreateTicket(&Ticket{UserId: 1}, &TicketMessage{UserId: 1}, 5, 10, 0, 1)
+		if delta < 0 {
+			require.Error(t, err)
+		} else {
+			require.NoError(t, err)
+		}
+	}
 }

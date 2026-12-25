@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
@@ -53,6 +54,7 @@ type TicketMessageView struct {
 
 // TicketDetailView 是工单详情：元信息 + 完整会话。
 type TicketDetailView struct {
+	Requester map[string]any `json:"requester,omitempty"`
 	TicketListItemView
 	Messages []TicketMessageView `json:"messages"`
 	CanReply bool                `json:"canReply"` // 综合状态、开关、消息数上限判定，前端据此禁用输入
@@ -286,7 +288,9 @@ func GetTicketStats() (*TicketStatsView, error) {
 		Replied: counts[model.TicketStatusReplied],
 		Closed:  counts[model.TicketStatusClosed],
 	}
-	stats.Total = stats.Pending + stats.Replied + stats.Closed
+	for _, count := range counts {
+		stats.Total += count
+	}
 	return stats, nil
 }
 
@@ -301,17 +305,38 @@ func GetTicketDetailForAdmin(ticketId int) (*TicketDetailView, error) {
 	if err != nil {
 		return nil, err
 	}
-	return buildTicketDetailView(ticket, messages, true, false, true), nil
+	detail := buildTicketDetailView(ticket, messages, true, false, true)
+	stats := map[string]any{}
+	var user model.User
+	if model.DB.Select("quota").First(&user, ticket.UserId).Error == nil {
+		stats["balance"] = user.Quota
+	}
+	now := time.Now().In(time.FixedZone("CST", 8*3600))
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	var usage struct {
+		Tokens int64
+		Cost   int64
+	}
+	if model.LOG_DB.Model(&model.Log{}).Select("COALESCE(SUM(prompt_tokens + completion_tokens),0) AS tokens, COALESCE(SUM(quota),0) AS cost").Where("user_id=? AND type=? AND created_at>=? AND created_at<=?", ticket.UserId, model.LogTypeConsume, start.Unix(), now.Unix()).Scan(&usage).Error == nil {
+		stats["tokens"] = usage.Tokens
+		stats["cost"] = usage.Cost
+	}
+	var recharge float64
+	if model.DB.Model(&model.TopUp{}).Select("COALESCE(SUM(CASE WHEN payment_method=? THEN money * ? WHEN payment_method=? THEN amount ELSE amount * ? END),0)", model.PaymentMethodStripe, common.QuotaPerUnit, model.PaymentMethodCreem, common.QuotaPerUnit).Where("user_id=? AND status=? AND complete_time>=? AND complete_time<=?", ticket.UserId, common.TopUpStatusSuccess, now.AddDate(0, 0, -14).Unix(), now.Unix()).Scan(&recharge).Error == nil {
+		stats["recharge"] = recharge
+	}
+	detail.Requester = stats
+	return detail, nil
 }
 
 // ReplyTicketAsAdmin 以管理员身份回复工单，工单进入已回复状态并成立用户侧未读。
-func ReplyTicketAsAdmin(adminId int, adminName string, ticketId int, content string, now int64) error {
+func ReplyTicketAsAdmin(adminId int, adminName string, ticketId int, content string, now int64, resolve ...bool) error {
 	content = NormalizeTicketContent(content)
 	contentLength := utf8.RuneCountInString(content)
 	if contentLength == 0 || contentLength > MaxTicketContentLength {
 		return ErrTicketContentLength
 	}
-	return model.AppendTicketMessage(ticketId, 0, adminId, adminName, model.TicketAuthorRoleAdmin, content, MaxTicketMessages, now)
+	return model.AppendTicketMessage(ticketId, 0, adminId, adminName, model.TicketAuthorRoleAdmin, content, MaxTicketMessages, now, resolve...)
 }
 
 // UpdateTicketStatusByAdmin 承载管理端仅有的两种状态语义：关闭与重开。
